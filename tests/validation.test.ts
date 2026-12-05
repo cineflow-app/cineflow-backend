@@ -50,13 +50,24 @@ describe('Movies Zod schemas', () => {
     rating: 8.5,
   };
 
-  it('accepts valid movie creation payload', () => {
+  it('accepts valid movie creation payload including local /images/ paths', () => {
     expect(createMovieSchema.safeParse(validMovie).success).toBe(true);
+    expect(
+      createMovieSchema.safeParse({
+        ...validMovie,
+        posterUrl: '/images/posters/sintel.svg',
+        backdropUrl: '/images/backdrops/sintel.svg',
+      }).success,
+    ).toBe(true);
   });
 
-  it('rejects javascript: XSS URLs and invalid slugs', () => {
+  it('rejects javascript:/data: XSS URLs and invalid slugs', () => {
     expect(
       createMovieSchema.safeParse({ ...validMovie, streamUrl: 'javascript:alert(1)' }).success,
+    ).toBe(false);
+    expect(
+      createMovieSchema.safeParse({ ...validMovie, posterUrl: 'data:text/html,<script>1</script>' })
+        .success,
     ).toBe(false);
     expect(
       createMovieSchema.safeParse({ ...validMovie, posterUrl: 'ftp://example.com/a.jpg' }).success,

@@ -95,4 +95,61 @@ describe('HTTP security, RBAC & route guards', () => {
     expect(res.statusCode).toBeLessThan(500);
     expect(res.headers['access-control-allow-origin']).toBeUndefined();
   });
+
+  it('rejects tampered/invalid Bearer JWT with 401', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/auth/me',
+      headers: { authorization: 'Bearer forged.jwt.token' },
+    });
+    expect(res.statusCode).toBe(401);
+  });
+
+  it('enforces RBAC 403 for USER on Admin PATCH and DELETE /api/movies/:id', async () => {
+    const userToken = signAccessToken({
+      sub: 'user_regular',
+      email: 'user@example.com',
+      role: 'USER',
+    });
+
+    const patchRes = await app.inject({
+      method: 'PATCH',
+      url: '/api/movies/movie_1',
+      headers: { authorization: `Bearer ${userToken}` },
+      payload: { title: 'Hacked Title' },
+    });
+    expect(patchRes.statusCode).toBe(403);
+
+    const delRes = await app.inject({
+      method: 'DELETE',
+      url: '/api/movies/movie_1',
+      headers: { authorization: `Bearer ${userToken}` },
+    });
+    expect(delRes.statusCode).toBe(403);
+  });
+
+  it('rejects invalid query pagination limit on GET /api/movies with 400', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/movies?limit=999',
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toBe('ValidationError');
+  });
+
+  it('rejects negative or invalid watch history progress payload with 400', async () => {
+    const userToken = signAccessToken({
+      sub: 'user_regular',
+      email: 'user@example.com',
+      role: 'USER',
+    });
+    const res = await app.inject({
+      method: 'PUT',
+      url: '/api/history/movie_1',
+      headers: { authorization: `Bearer ${userToken}` },
+      payload: { progressSeconds: -10, durationSeconds: 0 },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toBe('ValidationError');
+  });
 });
