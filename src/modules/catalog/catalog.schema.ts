@@ -5,7 +5,7 @@ export const archiveQuerySchema = z.object({
   category: z
     .enum(['all', 'classic', 'action', 'scifi', 'horror', 'animation', 'comedy', 'documentary'])
     .default('all'),
-  page: z.coerce.number().int().min(1).max(50).default(1),
+  page: z.coerce.number().int().min(1).max(500).default(1),
   limit: z.coerce.number().int().min(1).max(48).default(24),
 });
 

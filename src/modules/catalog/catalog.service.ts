@@ -51,8 +51,8 @@ const ARCHIVE_CATEGORY_QUERIES: Record<string, string> = {
   all: 'collection:(feature_films OR sci_fi_horror OR animationandcartoons OR classic_tv)',
   classic: 'collection:feature_films',
   action: 'collection:feature_films AND (subject:action OR subject:adventure OR subject:western OR subject:war)',
-  scifi: 'collection:sci_fi_horror AND (subject:"sci-fi" OR subject:"science fiction" OR title:space OR title:planet)',
-  horror: 'collection:sci_fi_horror AND (subject:horror OR subject:vampire OR subject:zombie OR subject:thriller)',
+  scifi: 'collection:(sci_fi_horror OR feature_films) AND (subject:"science fiction" OR subject:scifi OR title:space OR title:planet OR title:mars OR title:future)',
+  horror: 'collection:(sci_fi_horror OR feature_films) AND (subject:horror OR subject:thriller OR title:dead OR title:vampire OR title:monster OR title:night)',
   animation: 'collection:animationandcartoons',
   comedy: 'collection:feature_films AND (subject:comedy OR subject:slapstick OR subject:chaplin)',
   documentary: 'collection:(feature_films OR documentaries) AND subject:documentary',
@@ -279,7 +279,7 @@ export async function searchArchiveMovies(params: {
     movies,
     total: numFound,
     page: params.page,
-    totalPages: Math.min(50, Math.max(1, Math.ceil(numFound / params.limit))),
+    totalPages: Math.min(500, Math.max(1, Math.ceil(numFound / params.limit))),
   };
 }
 
