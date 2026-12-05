@@ -62,7 +62,7 @@ export async function moviesRoutes(app: FastifyInstance) {
       });
     }
 
-    const { q, genre, year, featured, page, limit } = parsed.data;
+    const { q, genre, year, yearFrom, yearTo, minRating, sort, featured, page, limit } = parsed.data;
     const cacheKey = `movies:list:${JSON.stringify(parsed.data)}`;
     const cached = apiCache.get<unknown>(cacheKey);
     if (cached) {
@@ -83,17 +83,33 @@ export async function moviesRoutes(app: FastifyInstance) {
     }
     if (year) {
       where.releaseYear = year;
+    } else if (yearFrom !== undefined || yearTo !== undefined) {
+      where.releaseYear = {
+        ...(yearFrom !== undefined ? { gte: yearFrom } : {}),
+        ...(yearTo !== undefined ? { lte: yearTo } : {}),
+      };
+    }
+    if (minRating !== undefined) {
+      where.rating = { gte: minRating };
     }
     if (featured !== undefined) {
       where.featured = featured === 'true';
     }
+
+    const orderByMap: Record<typeof sort, Prisma.MovieOrderByWithRelationInput[]> = {
+      featured: [{ featured: 'desc' }, { rating: 'desc' }, { createdAt: 'desc' }],
+      rating: [{ rating: 'desc' }, { releaseYear: 'desc' }],
+      newest: [{ releaseYear: 'desc' }, { createdAt: 'desc' }],
+      oldest: [{ releaseYear: 'asc' }, { rating: 'desc' }],
+      title: [{ title: 'asc' }],
+    };
 
     const [total, items] = await prisma.$transaction([
       prisma.movie.count({ where }),
       prisma.movie.findMany({
         where,
         include: { genres: { include: { genre: true } } },
-        orderBy: [{ featured: 'desc' }, { rating: 'desc' }, { createdAt: 'desc' }],
+        orderBy: orderByMap[sort],
         skip: (page - 1) * limit,
         take: limit,
       }),

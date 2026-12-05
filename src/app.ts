@@ -9,6 +9,7 @@ import { authRoutes } from './modules/auth/auth.routes.js';
 import { moviesRoutes } from './modules/movies/movies.routes.js';
 import { historyRoutes } from './modules/history/history.routes.js';
 import { watchlistRoutes } from './modules/watchlist/watchlist.routes.js';
+import { catalogRoutes } from './modules/catalog/catalog.routes.js';
 
 export async function buildApp() {
   const app = Fastify({
@@ -78,6 +79,7 @@ export async function buildApp() {
   await app.register(moviesRoutes, { prefix: '/api/movies' });
   await app.register(historyRoutes, { prefix: '/api/history' });
   await app.register(watchlistRoutes, { prefix: '/api/watchlist' });
+  await app.register(catalogRoutes, { prefix: '/api/catalog' });
 
   return app;
 }

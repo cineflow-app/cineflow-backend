@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import {
+  archiveIdentifierSchema,
+  archiveQuerySchema,
+  tmdbDiscoverQuerySchema,
+} from '../src/modules/catalog/catalog.schema.js';
+import {
+  parseRuntimeToSeconds,
+  pickBestArchiveMp4,
+  slugifyTitle,
+  stripHtml,
+} from '../src/modules/catalog/catalog.service.js';
+
+describe('Catalog schema validation', () => {
+  it('accepts valid archive identifiers and rejects traversal attempts', () => {
+    expect(archiveIdentifierSchema.safeParse('night_of_the_living_dead').success).toBe(true);
+    expect(archiveIdentifierSchema.safeParse('Plan9FromOuterSpace-1959').success).toBe(true);
+    expect(archiveIdentifierSchema.safeParse('../etc/passwd').success).toBe(false);
+    expect(archiveIdentifierSchema.safeParse('bad/path').success).toBe(false);
+  });
+
+  it('applies defaults for archive and tmdb queries', () => {
+    const a = archiveQuerySchema.parse({});
+    expect(a.category).toBe('all');
+    expect(a.page).toBe(1);
+    expect(a.limit).toBe(24);
+
+    const t = tmdbDiscoverQuerySchema.parse({});
+    expect(t.category).toBe('trending');
+    expect(t.page).toBe(1);
+  });
+});
+
+describe('Catalog helper utilities', () => {
+  it('strips HTML tags and entities cleanly', () => {
+    expect(stripHtml('<p>Hello &amp; <b>World</b>&nbsp;!</p>')).toBe('Hello & World !');
+    expect(stripHtml(['<div>Line 1</div>', '<span>Line 2</span>'])).toBe('Line 1 Line 2');
+  });
+
+  it('parses various runtime formats to seconds', () => {
+    expect(parseRuntimeToSeconds('1:30:00')).toBe(5400);
+    expect(parseRuntimeToSeconds('95 min')).toBe(5700);
+    expect(parseRuntimeToSeconds('12:30')).toBe(750);
+    expect(parseRuntimeToSeconds(4200)).toBe(4200);
+  });
+
+  it('picks the best non-512kb MP4 stream over sample or low-bitrate files', () => {
+    const best = pickBestArchiveMp4([
+      { name: 'movie_512kb.mp4', format: '512Kb MPEG4', size: 150_000_000, length: '5400' },
+      { name: 'trailer_sample.mp4', format: 'MPEG4', size: 12_000_000, length: '90' },
+      { name: 'movie_full.mp4', format: 'h.264', size: 650_000_000, length: '5400' },
+      { name: 'poster.jpg', format: 'JPEG', size: 50_000 },
+    ]);
+    expect(best?.name).toBe('movie_full.mp4');
+  });
+
+  it('slugifies Vietnamese and English movie titles safely', () => {
+    expect(slugifyTitle('Đêm Của Những Xác Sống (1968)', 'fallback-id')).toBe(
+      'dem-cua-nhung-xac-song-1968',
+    );
+    expect(slugifyTitle('Night of the Living Dead!', 'fallback-id')).toBe(
+      'night-of-the-living-dead',
+    );
+  });
+});

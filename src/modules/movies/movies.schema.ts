@@ -30,9 +30,13 @@ export const listMoviesQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
   genre: z.string().trim().max(60).optional(),
   year: z.coerce.number().int().min(1900).max(2100).optional(),
+  yearFrom: z.coerce.number().int().min(1900).max(2100).optional(),
+  yearTo: z.coerce.number().int().min(1900).max(2100).optional(),
+  minRating: z.coerce.number().min(0).max(10).optional(),
+  sort: z.enum(['featured', 'rating', 'newest', 'oldest', 'title']).default('featured'),
   featured: z.enum(['true', 'false']).optional(),
   page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(50).default(20),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
 export const createMovieSchema = z.object({
