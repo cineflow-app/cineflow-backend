@@ -24,6 +24,7 @@ model User {
   refreshTokens RefreshToken[]
   watchHistory  WatchHistory[]
   watchlist     Watchlist[]
+  reviews       Review[]
 
   @@map("users")
 }
@@ -57,6 +58,7 @@ model Movie {
   trailerUrl      String?
   rating          Float          @default(0)
   featured        Boolean        @default(false)
+  isSeries        Boolean        @default(false)
   isPublished     Boolean        @default(true)
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
@@ -64,10 +66,49 @@ model Movie {
   genres       MovieGenre[]
   watchHistory WatchHistory[]
   watchlist    Watchlist[]
+  episodes     Episode[]
+  reviews      Review[]
 
   @@index([releaseYear])
   @@index([featured])
   @@map("movies")
+}
+
+model Episode {
+  id              String   @id @default(cuid())
+  movieId         String
+  seasonNumber    Int      @default(1)
+  episodeNumber   Int
+  title           String
+  description     String?
+  durationSeconds Int      @default(1200)
+  streamUrl       String
+  thumbnailUrl    String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@unique([movieId, seasonNumber, episodeNumber])
+  @@index([movieId, seasonNumber, episodeNumber])
+  @@map("episodes")
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  userId    String
+  movieId   String
+  rating    Int
+  comment   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, movieId])
+  @@index([movieId, createdAt(sort: Desc)])
+  @@map("reviews")
 }
 
 model Genre {

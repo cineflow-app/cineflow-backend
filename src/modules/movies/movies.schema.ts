@@ -57,8 +57,19 @@ export const createMovieSchema = z.object({
   trailerUrl: safeHttpUrl.optional().or(z.literal('')),
   rating: z.coerce.number().min(0).max(10).default(0),
   featured: z.boolean().default(false),
+  isSeries: z.boolean().default(false),
   isPublished: z.boolean().default(true),
   genreSlugs: z.array(z.string().trim().min(1)).default([]),
 });
 
 export const updateMovieSchema = createMovieSchema.partial();
+
+export const createEpisodeSchema = z.object({
+  seasonNumber: z.coerce.number().int().min(1).max(100).default(1),
+  episodeNumber: z.coerce.number().int().min(1).max(2000),
+  title: z.string().trim().min(1, 'Tên tập không được trống').max(200),
+  description: z.string().trim().max(1500).optional().or(z.literal('')),
+  durationSeconds: z.coerce.number().int().min(1).max(86400).default(1200),
+  streamUrl: safeHttpUrl,
+  thumbnailUrl: safeMediaUrl.optional().or(z.literal('')),
+});

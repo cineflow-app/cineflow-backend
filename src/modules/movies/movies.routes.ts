@@ -4,6 +4,7 @@ import { prisma } from '../../config/prisma.js';
 import { optionalAuth, requireAdmin } from '../../middlewares/auth.js';
 import { apiCache } from '../../utils/cache.js';
 import {
+  createEpisodeSchema,
   createMovieSchema,
   listMoviesQuerySchema,
   updateMovieSchema,
@@ -144,7 +145,12 @@ export async function moviesRoutes(app: FastifyInstance) {
       const { slug } = request.params;
       const movie = await prisma.movie.findUnique({
         where: { slug },
-        include: { genres: { include: { genre: true } } },
+        include: {
+          genres: { include: { genre: true } },
+          episodes: {
+            orderBy: [{ seasonNumber: 'asc' }, { episodeNumber: 'asc' }],
+          },
+        },
       });
 
       if (!movie || (!movie.isPublished && request.authUser?.role !== 'ADMIN')) {
@@ -171,6 +177,7 @@ export async function moviesRoutes(app: FastifyInstance) {
 
       return reply.send({
         movie: serializeMovie(movie),
+        episodes: movie.episodes,
         watchProgress,
         inWatchlist,
       });
@@ -273,6 +280,76 @@ export async function moviesRoutes(app: FastifyInstance) {
       }
 
       await prisma.movie.delete({ where: { id } });
+      apiCache.invalidatePrefix('movies:');
+      return reply.send({ ok: true });
+    },
+  );
+
+  // POST /api/movies/:id/episodes (Admin only — Thêm tập cho phim bộ)
+  app.post<{ Params: { id: string } }>(
+    '/:id/episodes',
+    { preHandler: [requireAdmin] },
+    async (request, reply) => {
+      const parsed = createEpisodeSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({
+          error: 'ValidationError',
+          message: 'Dữ liệu tập phim không hợp lệ.',
+          details: parsed.error.flatten().fieldErrors,
+        });
+      }
+
+      const { id } = request.params;
+      const movie = await prisma.movie.findUnique({ where: { id } });
+      if (!movie) {
+        return reply.code(404).send({ error: 'NotFound', message: 'Không tìm thấy phim.' });
+      }
+
+      const { description, thumbnailUrl, ...rest } = parsed.data;
+      const episode = await prisma.$transaction(async (tx) => {
+        if (!movie.isSeries) {
+          await tx.movie.update({ where: { id }, data: { isSeries: true } });
+        }
+        return tx.episode.upsert({
+          where: {
+            movieId_seasonNumber_episodeNumber: {
+              movieId: id,
+              seasonNumber: rest.seasonNumber,
+              episodeNumber: rest.episodeNumber,
+            },
+          },
+          update: {
+            title: rest.title,
+            description: description || null,
+            durationSeconds: rest.durationSeconds,
+            streamUrl: rest.streamUrl,
+            thumbnailUrl: thumbnailUrl || null,
+          },
+          create: {
+            movieId: id,
+            ...rest,
+            description: description || null,
+            thumbnailUrl: thumbnailUrl || null,
+          },
+        });
+      });
+
+      apiCache.invalidatePrefix('movies:');
+      return reply.code(201).send({ episode });
+    },
+  );
+
+  // DELETE /api/movies/:id/episodes/:episodeId (Admin only)
+  app.delete<{ Params: { id: string; episodeId: string } }>(
+    '/:id/episodes/:episodeId',
+    { preHandler: [requireAdmin] },
+    async (request, reply) => {
+      const deleted = await prisma.episode.deleteMany({
+        where: { id: request.params.episodeId, movieId: request.params.id },
+      });
+      if (deleted.count === 0) {
+        return reply.code(404).send({ error: 'NotFound', message: 'Không tìm thấy tập phim.' });
+      }
       apiCache.invalidatePrefix('movies:');
       return reply.send({ ok: true });
     },
