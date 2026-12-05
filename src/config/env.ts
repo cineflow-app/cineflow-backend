@@ -10,6 +10,11 @@ const envSchema = z.object({
   JWT_REFRESH_SECRET: z.string().min(32, 'JWT_REFRESH_SECRET must be at least 32 characters'),
   CORS_ORIGIN: z.string().default('http://localhost:3000'),
   TMDB_API_KEY: z.string().trim().optional().default(''),
+  APP_URL: z.string().trim().optional().default('http://localhost:3000'),
+  GOOGLE_CLIENT_ID: z.string().trim().optional().default(''),
+  GOOGLE_CLIENT_SECRET: z.string().trim().optional().default(''),
+  GITHUB_CLIENT_ID: z.string().trim().optional().default(''),
+  GITHUB_CLIENT_SECRET: z.string().trim().optional().default(''),
 });
 
 const parsed = envSchema.safeParse(process.env);

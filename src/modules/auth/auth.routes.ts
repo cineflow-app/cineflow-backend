@@ -1,4 +1,6 @@
+import crypto from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
+import { env, isProd } from '../../config/env.js';
 import { prisma } from '../../config/prisma.js';
 import { requireAuth } from '../../middlewares/auth.js';
 import {
@@ -377,4 +379,263 @@ export async function authRoutes(app: FastifyInstance) {
 
     return reply.send({ ok: true, revokedCount: result.count });
   });
+
+  // GET /api/auth/providers — Kiểm tra các phương thức đăng nhập OAuth đã cấu hình
+  app.get('/providers', async (_request, reply) => {
+    return reply.send({
+      google: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
+      github: Boolean(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET),
+      demo: true,
+    });
+  });
+
+  // POST /api/auth/demo — Đăng nhập nhanh 1 chạm bằng tài khoản Demo thật
+  app.post(
+    '/demo',
+    { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } },
+    async (request, reply) => {
+      const demoEmail = 'demo@cineflow.local';
+      let user = await prisma.user.findUnique({ where: { email: demoEmail } });
+      if (!user) {
+        const passwordHash = await hashPassword('Demo@123456');
+        user = await prisma.user.create({
+          data: { email: demoEmail, name: 'Demo User', passwordHash },
+        });
+      }
+
+      const accessToken = signAccessToken({ sub: user.id, email: user.email, role: user.role });
+      const { token: refreshToken, expiresAt } = signRefreshToken(user.id);
+
+      await prisma.refreshToken.create({
+        data: {
+          userId: user.id,
+          tokenHash: hashToken(refreshToken),
+          expiresAt,
+          userAgent: request.headers['user-agent']?.slice(0, 255),
+          ipAddress: request.ip,
+        },
+      });
+
+      setAuthCookies(reply, accessToken, refreshToken);
+      return reply.send({
+        user: {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          role: user.role,
+          createdAt: user.createdAt,
+        },
+      });
+    },
+  );
+
+  const OAUTH_STATE_COOKIE = 'cf_oauth_state';
+  const getAppBaseUrl = () =>
+    (env.CORS_ORIGIN.split(',')[0]?.trim() || env.APP_URL || 'http://localhost:3000').replace(
+      /\/+$/,
+      '',
+    );
+
+  // GET /api/auth/oauth/google — Bắt đầu đăng nhập Google OAuth 2.0
+  app.get('/oauth/google', async (_request, reply) => {
+    if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
+      return reply.redirect(`${getAppBaseUrl()}/login?error=google_not_configured`);
+    }
+    const state = crypto.randomBytes(24).toString('hex');
+    reply.setCookie(OAUTH_STATE_COOKIE, state, {
+      httpOnly: true,
+      secure: isProd,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 600,
+    });
+    const redirectUri = `${getAppBaseUrl()}/api/auth/oauth/google/callback`;
+    const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+    url.searchParams.set('client_id', env.GOOGLE_CLIENT_ID);
+    url.searchParams.set('redirect_uri', redirectUri);
+    url.searchParams.set('response_type', 'code');
+    url.searchParams.set('scope', 'openid email profile');
+    url.searchParams.set('state', state);
+    return reply.redirect(url.toString());
+  });
+
+  // GET /api/auth/oauth/google/callback
+  app.get<{ Querystring: { code?: string; state?: string } }>(
+    '/oauth/google/callback',
+    async (request, reply) => {
+      const baseUrl = getAppBaseUrl();
+      const { code, state } = request.query;
+      const savedState = request.cookies?.[OAUTH_STATE_COOKIE];
+      reply.clearCookie(OAUTH_STATE_COOKIE, { path: '/' });
+
+      if (!code || !state || !savedState || state !== savedState) {
+        return reply.redirect(`${baseUrl}/login?error=oauth_state_invalid`);
+      }
+
+      try {
+        const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({
+            code,
+            client_id: env.GOOGLE_CLIENT_ID,
+            client_secret: env.GOOGLE_CLIENT_SECRET,
+            redirect_uri: `${baseUrl}/api/auth/oauth/google/callback`,
+            grant_type: 'authorization_code',
+          }),
+        });
+        const tokenData = (await tokenRes.json()) as { access_token?: string };
+        if (!tokenData.access_token) {
+          return reply.redirect(`${baseUrl}/login?error=oauth_failed`);
+        }
+
+        const profileRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+          headers: { Authorization: `Bearer ${tokenData.access_token}` },
+        });
+        const profile = (await profileRes.json()) as { email?: string; name?: string };
+        if (!profile.email) {
+          return reply.redirect(`${baseUrl}/login?error=oauth_no_email`);
+        }
+
+        const email = profile.email.toLowerCase();
+        let user = await prisma.user.findUnique({ where: { email } });
+        if (!user) {
+          const randomPass = crypto.randomBytes(24).toString('hex') + 'Aa1';
+          user = await prisma.user.create({
+            data: {
+              email,
+              name: (profile.name || email.split('@')[0]).slice(0, 80),
+              passwordHash: await hashPassword(randomPass),
+            },
+          });
+        }
+
+        const accessToken = signAccessToken({ sub: user.id, email: user.email, role: user.role });
+        const { token: refreshToken, expiresAt } = signRefreshToken(user.id);
+        await prisma.refreshToken.create({
+          data: {
+            userId: user.id,
+            tokenHash: hashToken(refreshToken),
+            expiresAt,
+            userAgent: request.headers['user-agent']?.slice(0, 255),
+            ipAddress: request.ip,
+          },
+        });
+        setAuthCookies(reply, accessToken, refreshToken);
+        return reply.redirect(`${baseUrl}/`);
+      } catch {
+        return reply.redirect(`${baseUrl}/login?error=oauth_failed`);
+      }
+    },
+  );
+
+  // GET /api/auth/oauth/github — Bắt đầu đăng nhập GitHub OAuth 2.0
+  app.get('/oauth/github', async (_request, reply) => {
+    if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) {
+      return reply.redirect(`${getAppBaseUrl()}/login?error=github_not_configured`);
+    }
+    const state = crypto.randomBytes(24).toString('hex');
+    reply.setCookie(OAUTH_STATE_COOKIE, state, {
+      httpOnly: true,
+      secure: isProd,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 600,
+    });
+    const redirectUri = `${getAppBaseUrl()}/api/auth/oauth/github/callback`;
+    const url = new URL('https://github.com/login/oauth/authorize');
+    url.searchParams.set('client_id', env.GITHUB_CLIENT_ID);
+    url.searchParams.set('redirect_uri', redirectUri);
+    url.searchParams.set('scope', 'read:user user:email');
+    url.searchParams.set('state', state);
+    return reply.redirect(url.toString());
+  });
+
+  // GET /api/auth/oauth/github/callback
+  app.get<{ Querystring: { code?: string; state?: string } }>(
+    '/oauth/github/callback',
+    async (request, reply) => {
+      const baseUrl = getAppBaseUrl();
+      const { code, state } = request.query;
+      const savedState = request.cookies?.[OAUTH_STATE_COOKIE];
+      reply.clearCookie(OAUTH_STATE_COOKIE, { path: '/' });
+
+      if (!code || !state || !savedState || state !== savedState) {
+        return reply.redirect(`${baseUrl}/login?error=oauth_state_invalid`);
+      }
+
+      try {
+        const tokenRes = await fetch('https://github.com/login/oauth/access_token', {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            client_id: env.GITHUB_CLIENT_ID,
+            client_secret: env.GITHUB_CLIENT_SECRET,
+            code,
+            redirect_uri: `${baseUrl}/api/auth/oauth/github/callback`,
+          }),
+        });
+        const tokenData = (await tokenRes.json()) as { access_token?: string };
+        if (!tokenData.access_token) {
+          return reply.redirect(`${baseUrl}/login?error=oauth_failed`);
+        }
+
+        const headers = {
+          Authorization: `Bearer ${tokenData.access_token}`,
+          'User-Agent': 'CineFlow/2.0',
+          Accept: 'application/json',
+        };
+        const [userRes, emailsRes] = await Promise.all([
+          fetch('https://api.github.com/user', { headers }),
+          fetch('https://api.github.com/user/emails', { headers }),
+        ]);
+        const ghUser = (await userRes.json()) as { name?: string; login?: string; email?: string };
+        const ghEmails = (await emailsRes.json()) as Array<{
+          email: string;
+          primary?: boolean;
+          verified?: boolean;
+        }>;
+        const primaryEmail =
+          Array.isArray(ghEmails)
+            ? ghEmails.find((e) => e.primary && e.verified)?.email ||
+              ghEmails.find((e) => e.verified)?.email
+            : null;
+        const email = (primaryEmail || ghUser.email || '').toLowerCase();
+        if (!email) {
+          return reply.redirect(`${baseUrl}/login?error=oauth_no_email`);
+        }
+
+        let user = await prisma.user.findUnique({ where: { email } });
+        if (!user) {
+          const randomPass = crypto.randomBytes(24).toString('hex') + 'Aa1';
+          user = await prisma.user.create({
+            data: {
+              email,
+              name: (ghUser.name || ghUser.login || email.split('@')[0]).slice(0, 80),
+              passwordHash: await hashPassword(randomPass),
+            },
+          });
+        }
+
+        const accessToken = signAccessToken({ sub: user.id, email: user.email, role: user.role });
+        const { token: refreshToken, expiresAt } = signRefreshToken(user.id);
+        await prisma.refreshToken.create({
+          data: {
+            userId: user.id,
+            tokenHash: hashToken(refreshToken),
+            expiresAt,
+            userAgent: request.headers['user-agent']?.slice(0, 255),
+            ipAddress: request.ip,
+          },
+        });
+        setAuthCookies(reply, accessToken, refreshToken);
+        return reply.redirect(`${baseUrl}/`);
+      } catch {
+        return reply.redirect(`${baseUrl}/login?error=oauth_failed`);
+      }
+    },
+  );
 }
