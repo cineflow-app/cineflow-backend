@@ -1,0 +1,42 @@
+import { z } from 'zod';
+
+const safeHttpUrl = z
+  .string()
+  .trim()
+  .url('URL không hợp lệ')
+  .refine((u) => u.startsWith('https://') || u.startsWith('http://'), {
+    message: 'Chỉ chấp nhận URL http:// hoặc https://',
+  });
+
+export const listMoviesQuerySchema = z.object({
+  q: z.string().trim().max(120).optional(),
+  genre: z.string().trim().max(60).optional(),
+  year: z.coerce.number().int().min(1900).max(2100).optional(),
+  featured: z.enum(['true', 'false']).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export const createMovieSchema = z.object({
+  title: z.string().trim().min(1, 'Tên phim không được trống').max(200),
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Slug chỉ gồm chữ thường, số và dấu gạch ngang')
+    .min(2)
+    .max(120),
+  description: z.string().trim().min(10, 'Mô tả cần ít nhất 10 ký tự').max(3000),
+  releaseYear: z.coerce.number().int().min(1900).max(2100),
+  durationSeconds: z.coerce.number().int().min(1).max(86400),
+  posterUrl: safeHttpUrl,
+  backdropUrl: safeHttpUrl,
+  streamUrl: safeHttpUrl,
+  trailerUrl: safeHttpUrl.optional().or(z.literal('')),
+  rating: z.coerce.number().min(0).max(10).default(0),
+  featured: z.boolean().default(false),
+  isPublished: z.boolean().default(true),
+  genreSlugs: z.array(z.string().trim().min(1)).default([]),
+});
+
+export const updateMovieSchema = createMovieSchema.partial();

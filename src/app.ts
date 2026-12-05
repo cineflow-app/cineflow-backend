@@ -1,0 +1,83 @@
+import Fastify from 'fastify';
+import cookie from '@fastify/cookie';
+import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
+import rateLimit from '@fastify/rate-limit';
+import { env, isProd } from './config/env.js';
+import { prisma } from './config/prisma.js';
+import { authRoutes } from './modules/auth/auth.routes.js';
+import { moviesRoutes } from './modules/movies/movies.routes.js';
+import { historyRoutes } from './modules/history/history.routes.js';
+import { watchlistRoutes } from './modules/watchlist/watchlist.routes.js';
+
+export async function buildApp() {
+  const app = Fastify({
+    logger: {
+      level: isProd ? 'info' : 'debug',
+      redact: ['req.headers.authorization', 'req.headers.cookie'],
+    },
+    trustProxy: true,
+  });
+
+  // Security headers (CSP, HSTS, X-Frame-Options, X-Content-Type-Options...)
+  await app.register(helmet, {
+    contentSecurityPolicy: false, // API server trả JSON; CSP chặt được đặt ở Frontend Next.js
+  });
+
+  // CORS chặt chẽ theo danh sách origin cho phép
+  const allowedOrigins = env.CORS_ORIGIN.split(',').map((s) => s.trim());
+  await app.register(cors, {
+    origin: (origin, cb) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        cb(null, true);
+      } else {
+        cb(null, false);
+      }
+    },
+    credentials: true,
+  });
+
+  await app.register(cookie);
+
+  // Global rate limit (bảo vệ chống DoS / spam cơ bản)
+  await app.register(rateLimit, {
+    max: 120,
+    timeWindow: '1 minute',
+  });
+
+  // Centralized error handler (không lộ stack trace ra ngoài ở production)
+  app.setErrorHandler((error: unknown, _request, reply) => {
+    const errObj = error as { statusCode?: number; name?: string; message?: string };
+    const statusCode = typeof errObj?.statusCode === 'number' ? errObj.statusCode : 500;
+
+    if (statusCode >= 500) {
+      app.log.error(error);
+    }
+
+    return reply.code(statusCode).send({
+      error: statusCode >= 500 ? 'InternalServerError' : errObj?.name || 'RequestError',
+      message:
+        statusCode >= 500 && isProd
+          ? 'Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.'
+          : errObj?.message || 'Đã xảy ra lỗi.',
+    });
+  });
+
+  // Health check
+  app.get('/api/health', async (_request, reply) => {
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      return reply.send({ status: 'ok', database: 'connected', timestamp: new Date().toISOString() });
+    } catch {
+      return reply.code(503).send({ status: 'degraded', database: 'disconnected' });
+    }
+  });
+
+  // Domain API routes
+  await app.register(authRoutes, { prefix: '/api/auth' });
+  await app.register(moviesRoutes, { prefix: '/api/movies' });
+  await app.register(historyRoutes, { prefix: '/api/history' });
+  await app.register(watchlistRoutes, { prefix: '/api/watchlist' });
+
+  return app;
+}

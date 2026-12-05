@@ -1,0 +1,235 @@
+import type { FastifyInstance } from 'fastify';
+import type { Prisma } from '@prisma/client';
+import { prisma } from '../../config/prisma.js';
+import { optionalAuth, requireAdmin } from '../../middlewares/auth.js';
+import {
+  createMovieSchema,
+  listMoviesQuerySchema,
+  updateMovieSchema,
+} from './movies.schema.js';
+
+function serializeMovie(
+  movie: {
+    id: string;
+    slug: string;
+    title: string;
+    description: string;
+    releaseYear: number;
+    durationSeconds: number;
+    posterUrl: string;
+    backdropUrl: string;
+    streamUrl: string;
+    trailerUrl: string | null;
+    rating: number;
+    featured: boolean;
+    isPublished: boolean;
+    createdAt: Date;
+    genres: { genre: { id: string; name: string; slug: string } }[];
+  },
+) {
+  return {
+    ...movie,
+    genres: movie.genres.map((g) => g.genre),
+  };
+}
+
+export async function moviesRoutes(app: FastifyInstance) {
+  // GET /api/movies/genres
+  app.get('/genres', async (_request, reply) => {
+    const genres = await prisma.genre.findMany({
+      orderBy: { name: 'asc' },
+    });
+    return reply.send({ genres });
+  });
+
+  // GET /api/movies
+  app.get('/', async (request, reply) => {
+    const parsed = listMoviesQuerySchema.safeParse(request.query);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: 'ValidationError',
+        message: 'Tham số truy vấn không hợp lệ.',
+        details: parsed.error.flatten().fieldErrors,
+      });
+    }
+
+    const { q, genre, year, featured, page, limit } = parsed.data;
+    const where: Prisma.MovieWhereInput = { isPublished: true };
+
+    if (q) {
+      where.OR = [
+        { title: { contains: q, mode: 'insensitive' } },
+        { description: { contains: q, mode: 'insensitive' } },
+      ];
+    }
+    if (genre) {
+      where.genres = { some: { genre: { slug: genre } } };
+    }
+    if (year) {
+      where.releaseYear = year;
+    }
+    if (featured !== undefined) {
+      where.featured = featured === 'true';
+    }
+
+    const [total, items] = await prisma.$transaction([
+      prisma.movie.count({ where }),
+      prisma.movie.findMany({
+        where,
+        include: { genres: { include: { genre: true } } },
+        orderBy: [{ featured: 'desc' }, { rating: 'desc' }, { createdAt: 'desc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+    ]);
+
+    return reply.send({
+      movies: items.map(serializeMovie),
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    });
+  });
+
+  // GET /api/movies/:slug
+  app.get<{ Params: { slug: string } }>(
+    '/:slug',
+    { preHandler: [optionalAuth] },
+    async (request, reply) => {
+      const { slug } = request.params;
+      const movie = await prisma.movie.findUnique({
+        where: { slug },
+        include: { genres: { include: { genre: true } } },
+      });
+
+      if (!movie || (!movie.isPublished && request.authUser?.role !== 'ADMIN')) {
+        return reply.code(404).send({ error: 'NotFound', message: 'Không tìm thấy phim.' });
+      }
+
+      let watchProgress: { progressSeconds: number; durationSeconds: number; completed: boolean } | null = null;
+      let inWatchlist = false;
+
+      if (request.authUser) {
+        const [history, wl] = await Promise.all([
+          prisma.watchHistory.findUnique({
+            where: { userId_movieId: { userId: request.authUser.sub, movieId: movie.id } },
+            select: { progressSeconds: true, durationSeconds: true, completed: true },
+          }),
+          prisma.watchlist.findUnique({
+            where: { userId_movieId: { userId: request.authUser.sub, movieId: movie.id } },
+            select: { id: true },
+          }),
+        ]);
+        watchProgress = history;
+        inWatchlist = Boolean(wl);
+      }
+
+      return reply.send({
+        movie: serializeMovie(movie),
+        watchProgress,
+        inWatchlist,
+      });
+    },
+  );
+
+  // POST /api/movies (Admin only)
+  app.post('/', { preHandler: [requireAdmin] }, async (request, reply) => {
+    const parsed = createMovieSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: 'ValidationError',
+        message: 'Dữ liệu phim không hợp lệ.',
+        details: parsed.error.flatten().fieldErrors,
+      });
+    }
+
+    const { genreSlugs, trailerUrl, ...data } = parsed.data;
+    const existing = await prisma.movie.findUnique({ where: { slug: data.slug } });
+    if (existing) {
+      return reply.code(409).send({ error: 'Conflict', message: 'Slug phim đã tồn tại.' });
+    }
+
+    const genres = genreSlugs.length
+      ? await prisma.genre.findMany({ where: { slug: { in: genreSlugs } } })
+      : [];
+
+    const created = await prisma.movie.create({
+      data: {
+        ...data,
+        trailerUrl: trailerUrl || null,
+        genres: {
+          create: genres.map((g) => ({ genreId: g.id })),
+        },
+      },
+      include: { genres: { include: { genre: true } } },
+    });
+
+    return reply.code(201).send({ movie: serializeMovie(created) });
+  });
+
+  // PATCH /api/movies/:id (Admin only)
+  app.patch<{ Params: { id: string } }>(
+    '/:id',
+    { preHandler: [requireAdmin] },
+    async (request, reply) => {
+      const parsed = updateMovieSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({
+          error: 'ValidationError',
+          message: 'Dữ liệu cập nhật không hợp lệ.',
+          details: parsed.error.flatten().fieldErrors,
+        });
+      }
+
+      const { id } = request.params;
+      const existing = await prisma.movie.findUnique({ where: { id } });
+      if (!existing) {
+        return reply.code(404).send({ error: 'NotFound', message: 'Không tìm thấy phim.' });
+      }
+
+      const { genreSlugs, trailerUrl, ...rest } = parsed.data;
+
+      const updated = await prisma.$transaction(async (tx) => {
+        if (genreSlugs) {
+          await tx.movieGenre.deleteMany({ where: { movieId: id } });
+          const genres = await tx.genre.findMany({ where: { slug: { in: genreSlugs } } });
+          if (genres.length) {
+            await tx.movieGenre.createMany({
+              data: genres.map((g) => ({ movieId: id, genreId: g.id })),
+            });
+          }
+        }
+
+        return tx.movie.update({
+          where: { id },
+          data: {
+            ...rest,
+            ...(trailerUrl !== undefined ? { trailerUrl: trailerUrl || null } : {}),
+          },
+          include: { genres: { include: { genre: true } } },
+        });
+      });
+
+      return reply.send({ movie: serializeMovie(updated) });
+    },
+  );
+
+  // DELETE /api/movies/:id (Admin only)
+  app.delete<{ Params: { id: string } }>(
+    '/:id',
+    { preHandler: [requireAdmin] },
+    async (request, reply) => {
+      const { id } = request.params;
+      const existing = await prisma.movie.findUnique({ where: { id } });
+      if (!existing) {
+        return reply.code(404).send({ error: 'NotFound', message: 'Không tìm thấy phim.' });
+      }
+
+      await prisma.movie.delete({ where: { id } });
+      return reply.send({ ok: true });
+    },
+  );
+}
