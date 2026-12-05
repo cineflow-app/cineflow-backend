@@ -17,11 +17,31 @@ import {
   getArchiveMovieStream,
   getTmdbMovieDetail,
   isTmdbConfigured,
+  resolveSmartPoster,
   searchArchiveMovies,
   slugifyTitle,
 } from './catalog.service.js';
 
 export async function catalogRoutes(app: FastifyInstance) {
+  // GET /api/catalog/poster — Smart Poster Proxy (Archive -> Wikipedia -> Starlight SVG, 7d Edge Cache)
+  app.get<{ Querystring: { id?: string; title?: string; year?: string } }>(
+    '/poster',
+    async (request, reply) => {
+      const { id, title, year } = request.query;
+      const result = await resolveSmartPoster({
+        id: id?.slice(0, 180),
+        title: title?.slice(0, 120),
+        year: year?.slice(0, 8),
+      });
+      reply.header('Content-Type', result.contentType);
+      reply.header(
+        'Cache-Control',
+        'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400',
+      );
+      return reply.send(result.buffer);
+    },
+  );
+
   // GET /api/catalog/archive — Kho phim Full miễn phí (Public Domain) từ Internet Archive
   app.get('/archive', async (request, reply) => {
     const parsed = archiveQuerySchema.safeParse(request.query);

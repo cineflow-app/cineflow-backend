@@ -67,6 +67,7 @@ const ARCHIVE_SAFE_EXCLUSIONS = [
   '-subject:nudity',
   '-title:sex',
   '-title:nude',
+  '-title:naked',
   '-title:erotic',
   '-title:porn',
 ];
@@ -199,6 +200,7 @@ export async function searchArchiveMovies(params: {
     baseCollection,
     'mediatype:movies',
     'format:("MPEG4" OR "h.264")',
+    'format:("Item Tile" OR "Thumbnail" OR "JPEG")',
     ...ARCHIVE_SAFE_EXCLUSIONS,
   ];
   if (cleanQ) {
@@ -258,11 +260,17 @@ export async function searchArchiveMovies(params: {
           ? d.subject.split(/[,;]/).map((s) => s.trim())
           : [];
       const runtimeRaw = Array.isArray(d.runtime) ? d.runtime[0] : d.runtime;
-      const thumb = `https://archive.org/services/img/${encodeURIComponent(id)}`;
+      const cleanTitle = stripHtml(rawTitle) || id;
+      const posterParams = new URLSearchParams({
+        id,
+        title: cleanTitle.slice(0, 80),
+        year: String(releaseYear),
+      });
+      const thumb = `/api/catalog/poster?${posterParams.toString()}`;
 
       return {
         identifier: id,
-        title: stripHtml(rawTitle) || id,
+        title: cleanTitle,
         description:
           stripHtml(d.description).slice(0, 420) ||
           'Bộ phim kinh điển miễn phí bản quyền công cộng (Public Domain) từ kho lưu trữ Internet Archive.',
@@ -361,12 +369,17 @@ export async function getArchiveMovieStream(identifier: string): Promise<Archive
     .map((segment) => encodeURIComponent(segment))
     .join('/');
   const streamUrl = `https://archive.org/download/${encodeURIComponent(identifier)}/${encodedName}`;
-  const thumb = `https://archive.org/services/img/${encodeURIComponent(identifier)}`;
-
   const rawTitle = Array.isArray(data.metadata.title) ? data.metadata.title[0] : data.metadata.title;
   const yearSource = data.metadata.year || data.metadata.date || '';
   const parsedYear = Number(String(yearSource).slice(0, 4));
   const releaseYear = Number.isFinite(parsedYear) && parsedYear >= 1900 && parsedYear <= 2100 ? parsedYear : 1960;
+  const cleanTitle = stripHtml(rawTitle) || identifier;
+  const posterParams = new URLSearchParams({
+    id: identifier,
+    title: cleanTitle.slice(0, 80),
+    year: String(releaseYear),
+  });
+  const thumb = `/api/catalog/poster?${posterParams.toString()}`;
 
   const durationSeconds = bestFile.length
     ? parseRuntimeToSeconds(bestFile.length)
@@ -542,5 +555,163 @@ export async function getTmdbMovieDetail(id: number): Promise<TmdbMovieDetail> {
       profileUrl: c.profile_path ? `https://image.tmdb.org/t/p/w185${c.profile_path}` : null,
     })),
     similar: (data.similar?.results || []).slice(0, 10).map(mapTmdbMovie),
+  };
+}
+
+// --- Smart Multi-Source Poster Resolver (Archive -> Wikipedia -> Unique Starlight SVG) ---
+
+function escapeXml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function wrapPosterTitle(title: string, maxCharsPerLine = 16, maxLines = 3): string[] {
+  const words = title.trim().split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let current = '';
+
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (candidate.length <= maxCharsPerLine) {
+      current = candidate;
+    } else {
+      if (current) lines.push(current);
+      current = word.slice(0, maxCharsPerLine);
+      if (lines.length === maxLines - 1) break;
+    }
+  }
+  if (current && lines.length < maxLines) lines.push(current);
+  return lines.length > 0 ? lines : ['CineFlow'];
+}
+
+export function generateStarlightPosterSvg(title: string, year?: string): string {
+  let hash = 0;
+  for (let i = 0; i < title.length; i += 1) {
+    hash = (hash * 31 + title.charCodeAt(i)) >>> 0;
+  }
+
+  const palettes = [
+    ['#0c2754', '#061229', '#38bdf8', '#bae6fd'],
+    ['#1e1b4b', '#070b24', '#818cf8', '#c7d2fe'],
+    ['#0f2e3a', '#04121c', '#2dd4bf', '#99f6e4'],
+    ['#2c1638', '#09071a', '#c084fc', '#e9d5ff'],
+    ['#102847', '#050d1e', '#60a5fa', '#dbeafe'],
+  ];
+  const [c1, c2, accent, light] = palettes[hash % palettes.length];
+  const lines = wrapPosterTitle(title);
+  const startY = 300 - (lines.length - 1) * 22;
+
+  const textLines = lines
+    .map(
+      (line, idx) =>
+        `<text x="200" y="${startY + idx * 44}" text-anchor="middle" fill="#f8fafc" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="30" font-weight="800" letter-spacing="0.5">${escapeXml(line)}</text>`,
+    )
+    .join('');
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" width="400" height="600">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="${c1}" />
+      <stop offset="100%" stop-color="${c2}" />
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="32%" r="46%">
+      <stop offset="0%" stop-color="${accent}" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="${accent}" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="400" height="600" fill="url(#bg)" />
+  <rect width="400" height="600" fill="url(#glow)" />
+  <circle cx="200" cy="175" r="78" fill="none" stroke="${light}" stroke-opacity="0.22" stroke-width="1.5" />
+  <circle cx="200" cy="175" r="52" fill="${accent}" fill-opacity="0.14" stroke="${accent}" stroke-opacity="0.45" stroke-width="1.5" />
+  <polygon points="188,154 224,175 188,196" fill="${light}" fill-opacity="0.92" />
+  <circle cx="68" cy="96" r="2" fill="${light}" opacity="0.8" />
+  <circle cx="328" cy="118" r="2.5" fill="${light}" opacity="0.7" />
+  <circle cx="92" cy="488" r="1.8" fill="${light}" opacity="0.65" />
+  <circle cx="312" cy="462" r="2" fill="${light}" opacity="0.85" />
+  <rect x="28" y="28" width="344" height="544" rx="22" fill="none" stroke="${light}" stroke-opacity="0.16" stroke-width="1.5" />
+  ${textLines}
+  ${
+    year
+      ? `<rect x="155" y="458" width="90" height="32" rx="16" fill="${accent}" fill-opacity="0.18" stroke="${light}" stroke-opacity="0.35" />
+  <text x="200" y="479" text-anchor="middle" fill="${light}" font-family="system-ui, sans-serif" font-size="15" font-weight="700">${escapeXml(year)}</text>`
+      : ''
+  }
+  <text x="200" y="538" text-anchor="middle" fill="${light}" fill-opacity="0.65" font-family="system-ui, sans-serif" font-size="11" font-weight="600" letter-spacing="3">CINEFLOW ARCHIVE</text>
+</svg>`;
+}
+
+export async function resolveSmartPoster(params: {
+  id?: string;
+  title?: string;
+  year?: string;
+}): Promise<{ buffer: Buffer; contentType: string }> {
+  // 1. Try real Internet Archive thumbnail
+  if (params.id && /^[A-Za-z0-9._-]+$/.test(params.id)) {
+    try {
+      const res = await fetch(`https://archive.org/services/img/${encodeURIComponent(params.id)}`, {
+        signal: AbortSignal.timeout(3500),
+        headers: { 'User-Agent': 'CineFlow/2.0' },
+      });
+      const ct = res.headers.get('content-type') || '';
+      if (res.ok && ct.startsWith('image/')) {
+        const arr = Buffer.from(await res.arrayBuffer());
+        // Reject tiny blank/placeholder images
+        if (arr.byteLength > 2500) {
+          return { buffer: arr, contentType: ct.split(';')[0] };
+        }
+      }
+    } catch {
+      // Fall through to Wikipedia
+    }
+  }
+
+  // 2. Fallback to Wikipedia REST API (free, no key) for real movie poster
+  if (params.title && params.title.trim().length >= 2) {
+    try {
+      const clean = params.title
+        .replace(/\(\d{4}\)/g, '')
+        .replace(/[^\p{L}\p{N}\s'-]/gu, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const wikiUrl = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(
+        clean.replace(/\s+/g, '_'),
+      )}`;
+      const wikiRes = await fetch(wikiUrl, {
+        signal: AbortSignal.timeout(3000),
+        headers: { Accept: 'application/json', 'User-Agent': 'CineFlow/2.0' },
+      });
+      if (wikiRes.ok) {
+        const wikiData = (await wikiRes.json()) as {
+          thumbnail?: { source?: string };
+        };
+        const imgUrl = wikiData.thumbnail?.source;
+        if (imgUrl && imgUrl.startsWith('https://')) {
+          const imgRes = await fetch(imgUrl, {
+            signal: AbortSignal.timeout(3000),
+            headers: { 'User-Agent': 'CineFlow/2.0' },
+          });
+          const ct = imgRes.headers.get('content-type') || '';
+          if (imgRes.ok && ct.startsWith('image/')) {
+            const arr = Buffer.from(await imgRes.arrayBuffer());
+            if (arr.byteLength > 2000) {
+              return { buffer: arr, contentType: ct.split(';')[0] };
+            }
+          }
+        }
+      }
+    } catch {
+      // Fall through to Starlight SVG
+    }
+  }
+
+  // 3. Guaranteed unique Starlight Poster SVG
+  const svg = generateStarlightPosterSvg(params.title || params.id || 'CineFlow', params.year);
+  return {
+    buffer: Buffer.from(svg, 'utf-8'),
+    contentType: 'image/svg+xml; charset=utf-8',
   };
 }

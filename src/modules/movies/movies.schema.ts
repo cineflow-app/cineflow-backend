@@ -14,6 +14,7 @@ const safeMediaUrl = z
   .refine(
     (u) =>
       u.startsWith('/images/') ||
+      u.startsWith('/api/catalog/poster') ||
       ((u.startsWith('https://') || u.startsWith('http://')) &&
         (() => {
           try {
@@ -23,7 +24,7 @@ const safeMediaUrl = z
             return false;
           }
         })()),
-    { message: 'Chỉ chấp nhận URL http(s):// hoặc đường dẫn /images/...' },
+    { message: 'Chỉ chấp nhận URL http(s):// hoặc đường dẫn ảnh nội bộ' },
   );
 
 export const listMoviesQuerySchema = z.object({
