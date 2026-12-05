@@ -1,36 +1,43 @@
-# CineFlow Backend API
+# CineFlow Backend
 
-Backend API cho ứng dụng xem phim **CineFlow**, xây dựng bằng **Fastify 5 + TypeScript + Prisma ORM + PostgreSQL**, tích hợp bảo mật chuẩn **OWASP**.
+[![API Health](https://img.shields.io/badge/API-Vercel_Serverless-10b981?style=flat-square&logo=vercel&logoColor=white)](https://cineflow-backend-smoky.vercel.app/api/health)
+[![Fastify](https://img.shields.io/badge/Fastify-5-000000?style=flat-square&logo=fastify)](https://fastify.dev)
+[![Prisma](https://img.shields.io/badge/Prisma-6-2d3748?style=flat-square&logo=prisma)](https://www.prisma.io)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-00e599?style=flat-square&logo=postgresql&logoColor=0b1220)](https://neon.tech)
 
-## Tính năng & Bảo mật chính
-- **Auth chuẩn OWASP:** Argon2id password hashing, JWT Access Token (15 phút) + Refresh Token Rotation lưu trong `HttpOnly` Cookie, phát hiện tái sử dụng Refresh Token.
-- **Bảo vệ tầng API:** Helmet Security Headers, CORS whitelist, Rate Limiting (chống brute-force đăng nhập), Zod input validation, chống IDOR (`userId` luôn lấy từ JWT), phân quyền `USER` / `ADMIN`.
-- **Nghiệp vụ đầy đủ:** Danh mục phim (tìm kiếm, lọc thể loại, phân trang), lưu lịch sử & tiến độ xem từng giây (`watch_history`), danh sách yêu thích (`watchlist`), Admin CRUD phim.
+The REST API & Serverless backend for **CineFlow**, built with **Fastify 5**, **TypeScript**, **Zod**, and **Prisma ORM** on **Neon PostgreSQL**.
 
-## Chạy Local (Development)
+## ✨ Capabilities
 
-```powershell
-# 1. Bật PostgreSQL thật qua Docker (hoặc dùng Neon/Supabase DATABASE_URL trong .env)
-docker compose -f docker/docker-compose.yml up -d
+- **OWASP-Grade Auth & Sessions (`/api/auth`):** Argon2id password hashing, short-lived JWT Access Tokens + HttpOnly Refresh Token Rotation with reuse detection, RBAC (`USER` / `ADMIN`), profile update, password change, and remote session management.
+- **Movies & TV Series (`/api/movies`):** Full CRUD, multi-genre filtering, sorting, rating filters, and multi-season Episode management (`POST/DELETE /:id/episodes`).
+- **Infinite Catalog & Smart Poster Engine (`/api/catalog`):**
+  - Safe-searched Internet Archive Public Domain movie search, direct MP4 stream resolution, 6-row Netflix home feed, and Admin bulk-sync into PostgreSQL.
+  - Optional TMDB discovery, search, cast, and official YouTube trailers.
+  - 3-tier Edge-cached Smart Poster proxy (`Archive.org` → `Wikipedia REST API` → unique Starlight SVG).
+- **Engagement (`/api/history`, `/api/watchlist`, `/api/reviews`):** Automatic resume-watching sync, personal watchlist, and 1–10★ community ratings & reviews with automatic score aggregation.
+- **Performance:** In-memory **Stale-While-Revalidate (SWR)** + **Singleflight** request coalescing, plus CDN-friendly `Cache-Control` headers.
+- **Deployment Ready:** Runs seamlessly on **Vercel Serverless Functions** (`api/index.ts` + `vercel.json`) as well as traditional Node.js / Docker hosts.
 
-# 2. Cài đặt, tạo cấu hình và chạy migration + seed phim mẫu
-cp .env.example .env
+## ⚙️ Environment Variables
+
+| Variable | Required | Description |
+| :--- | :---: | :--- |
+| `DATABASE_URL` | ✅ | PostgreSQL connection string (Neon / local Docker) |
+| `JWT_ACCESS_SECRET` | ✅ | Secret key (≥ 32 chars) for signing access tokens |
+| `JWT_REFRESH_SECRET` | ✅ | Secret key (≥ 32 chars) for signing refresh tokens |
+| `CORS_ORIGIN` | ✅ | Allowed frontend origin(s), comma-separated |
+| `NODE_ENV` | — | `development`, `test`, or `production` |
+| `TMDB_API_KEY` | — | Optional free TMDB v3 API key or v4 Read Access Token |
+
+## 🧪 Scripts
+
+```bash
 npm install
-npx prisma migrate dev --name init
-npm run seed
-
-# 3. Khởi động API server (http://localhost:4000)
-npm run dev
+npx prisma generate
+npx prisma migrate deploy
+npm run seed     # Seed initial genres, Open Movies, and Admin/Demo accounts
+npm run dev      # Start dev server with watch mode
+npm test         # Run Vitest unit & route test suite (29 tests)
+npm run build    # Compile TypeScript to dist/
 ```
-
-## Kiểm thử
-```powershell
-npm run typecheck
-npm run build
-npm test
-```
-
-## Tài liệu chi tiết
-- [Kiến trúc & Danh sách API](docs/architecture.md)
-- [Hướng dẫn Deploy (Render + Neon + Vercel)](docs/deployment.md)
-- [Quy tắc Git & Conventional Commits](docs/git-workflow.md)
