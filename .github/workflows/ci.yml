@@ -20,3 +20,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npm test
+        env:
+          DATABASE_URL: postgresql://test:test@localhost:5432/test
+          JWT_ACCESS_SECRET: ci-test-access-secret-minimum-32-characters-long
+          JWT_REFRESH_SECRET: ci-test-refresh-secret-minimum-32-characters-long
+          CORS_ORIGIN: http://localhost:3000

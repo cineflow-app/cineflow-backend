@@ -1,15 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   archiveIdentifierSchema,
   archiveQuerySchema,
   tmdbDiscoverQuerySchema,
 } from '../src/modules/catalog/catalog.schema.js';
-import {
-  parseRuntimeToSeconds,
-  pickBestArchiveMp4,
-  slugifyTitle,
-  stripHtml,
-} from '../src/modules/catalog/catalog.service.js';
+
+process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgresql://test:test@localhost:5432/test';
+process.env.JWT_ACCESS_SECRET =
+  process.env.JWT_ACCESS_SECRET || 'test-access-secret-minimum-32-characters-long-1234';
+process.env.JWT_REFRESH_SECRET =
+  process.env.JWT_REFRESH_SECRET || 'test-refresh-secret-minimum-32-characters-long-5678';
+process.env.CORS_ORIGIN = process.env.CORS_ORIGIN || 'http://localhost:3000';
 
 describe('Catalog schema validation', () => {
   it('accepts valid archive identifiers and rejects traversal attempts', () => {
@@ -32,20 +33,26 @@ describe('Catalog schema validation', () => {
 });
 
 describe('Catalog helper utilities', () => {
+  let service: typeof import('../src/modules/catalog/catalog.service.js');
+
+  beforeAll(async () => {
+    service = await import('../src/modules/catalog/catalog.service.js');
+  });
+
   it('strips HTML tags and entities cleanly', () => {
-    expect(stripHtml('<p>Hello &amp; <b>World</b>&nbsp;!</p>')).toBe('Hello & World !');
-    expect(stripHtml(['<div>Line 1</div>', '<span>Line 2</span>'])).toBe('Line 1 Line 2');
+    expect(service.stripHtml('<p>Hello &amp; <b>World</b>&nbsp;!</p>')).toBe('Hello & World !');
+    expect(service.stripHtml(['<div>Line 1</div>', '<span>Line 2</span>'])).toBe('Line 1 Line 2');
   });
 
   it('parses various runtime formats to seconds', () => {
-    expect(parseRuntimeToSeconds('1:30:00')).toBe(5400);
-    expect(parseRuntimeToSeconds('95 min')).toBe(5700);
-    expect(parseRuntimeToSeconds('12:30')).toBe(750);
-    expect(parseRuntimeToSeconds(4200)).toBe(4200);
+    expect(service.parseRuntimeToSeconds('1:30:00')).toBe(5400);
+    expect(service.parseRuntimeToSeconds('95 min')).toBe(5700);
+    expect(service.parseRuntimeToSeconds('12:30')).toBe(750);
+    expect(service.parseRuntimeToSeconds(4200)).toBe(4200);
   });
 
   it('picks the best non-512kb MP4 stream over sample or low-bitrate files', () => {
-    const best = pickBestArchiveMp4([
+    const best = service.pickBestArchiveMp4([
       { name: 'movie_512kb.mp4', format: '512Kb MPEG4', size: 150_000_000, length: '5400' },
       { name: 'trailer_sample.mp4', format: 'MPEG4', size: 12_000_000, length: '90' },
       { name: 'movie_full.mp4', format: 'h.264', size: 650_000_000, length: '5400' },
@@ -55,10 +62,10 @@ describe('Catalog helper utilities', () => {
   });
 
   it('slugifies Vietnamese and English movie titles safely', () => {
-    expect(slugifyTitle('Đêm Của Những Xác Sống (1968)', 'fallback-id')).toBe(
+    expect(service.slugifyTitle('Đêm Của Những Xác Sống (1968)', 'fallback-id')).toBe(
       'dem-cua-nhung-xac-song-1968',
     );
-    expect(slugifyTitle('Night of the Living Dead!', 'fallback-id')).toBe(
+    expect(service.slugifyTitle('Night of the Living Dead!', 'fallback-id')).toBe(
       'night-of-the-living-dead',
     );
   });
