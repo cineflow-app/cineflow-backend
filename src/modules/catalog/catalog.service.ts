@@ -176,7 +176,9 @@ export function pickBestArchiveMp4(files: ArchiveFileEntry[]): ArchiveFileEntry 
     const len = parseRuntimeToSeconds(f.length);
     if (f.length && len > 600) score += 20;
     const size = Number(f.size || 0);
-    if (size > 20_000_000 && size < 2_500_000_000) score += 15;
+    // Prefer web-optimized MP4 sizes (20MB - 800MB) for fast startup; penalize huge >1.2GB raw files
+    if (size > 20_000_000 && size <= 800_000_000) score += 20;
+    else if (size > 1_200_000_000) score -= 20;
     return score;
   };
 
