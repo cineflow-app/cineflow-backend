@@ -50,11 +50,45 @@ export interface TmdbMovieDetail extends TmdbMovieSummary {
 const ARCHIVE_CATEGORY_QUERIES: Record<string, string> = {
   all: 'collection:(feature_films OR sci_fi_horror OR animationandcartoons OR classic_tv)',
   classic: 'collection:feature_films',
+  action: 'collection:feature_films AND (subject:action OR subject:adventure OR subject:western OR subject:war)',
   scifi: 'collection:sci_fi_horror AND (subject:"sci-fi" OR subject:"science fiction" OR title:space OR title:planet)',
   horror: 'collection:sci_fi_horror AND (subject:horror OR subject:vampire OR subject:zombie OR subject:thriller)',
   animation: 'collection:animationandcartoons',
-  comedy: 'collection:feature_films AND (subject:comedy OR subject:slapstick)',
+  comedy: 'collection:feature_films AND (subject:comedy OR subject:slapstick OR subject:chaplin)',
   documentary: 'collection:(feature_films OR documentaries) AND subject:documentary',
+};
+
+const ARCHIVE_SAFE_EXCLUSIONS = [
+  '-collection:test_collection',
+  '-subject:erotica',
+  '-subject:adult',
+  '-subject:sex',
+  '-subject:porn',
+  '-subject:nudity',
+  '-title:sex',
+  '-title:nude',
+  '-title:erotic',
+  '-title:porn',
+];
+
+export const ARCHIVE_HOME_ROWS_CONFIG = [
+  { id: 'classic', title: 'Điện Ảnh Kinh Điển Nổi Bật', subtitle: 'Những tác phẩm bất hủ xem Full miễn phí' },
+  { id: 'action', title: 'Hành Động & Phiêu Lưu', subtitle: 'Phiêu lưu, viễn tây và hành động kịch tính' },
+  { id: 'scifi', title: 'Khoa Học Viễn Tưởng', subtitle: 'Khám phá vũ trụ & tương lai kỳ bí' },
+  { id: 'animation', title: 'Hoạt Hình Kinh Điển', subtitle: 'Thế giới hoạt hình giải trí cho mọi lứa tuổi' },
+  { id: 'comedy', title: 'Hài Hước & Giải Trí', subtitle: 'Tiếng cười sảng khoái từ những danh hài huyền thoại' },
+  { id: 'horror', title: 'Kinh Dị & Bí Ẩn', subtitle: 'Những bộ phim rùng rợn kinh điển đêm khuya' },
+] as const;
+
+export const ARCHIVE_CATEGORY_GENRE_MAP: Record<string, { name: string; slug: string }> = {
+  classic: { name: 'Kinh điển', slug: 'kinh-dien' },
+  action: { name: 'Hành động', slug: 'hanh-dong' },
+  scifi: { name: 'Viễn tưởng', slug: 'vien-tuong' },
+  horror: { name: 'Kinh dị', slug: 'kinh-di' },
+  animation: { name: 'Hoạt hình', slug: 'hoat-hinh' },
+  comedy: { name: 'Hài hước', slug: 'hai-huoc' },
+  documentary: { name: 'Tài liệu', slug: 'tai-lieu' },
+  all: { name: 'Kinh điển', slug: 'kinh-dien' },
 };
 
 export function stripHtml(input: unknown): string {
@@ -165,7 +199,7 @@ export async function searchArchiveMovies(params: {
     baseCollection,
     'mediatype:movies',
     'format:("MPEG4" OR "h.264")',
-    '-collection:test_collection',
+    ...ARCHIVE_SAFE_EXCLUSIONS,
   ];
   if (cleanQ) {
     queryParts.push(`(title:(${cleanQ}) OR description:(${cleanQ}) OR subject:(${cleanQ}))`);
@@ -247,6 +281,54 @@ export async function searchArchiveMovies(params: {
     page: params.page,
     totalPages: Math.min(50, Math.max(1, Math.ceil(numFound / params.limit))),
   };
+}
+
+export interface ArchiveHomeRow {
+  id: string;
+  title: string;
+  subtitle: string;
+  movies: ArchiveMovieItem[];
+}
+
+export async function getArchiveHomeRows(): Promise<{
+  rows: ArchiveHomeRow[];
+  totalAvailable: number;
+}> {
+  const results = await Promise.allSettled(
+    ARCHIVE_HOME_ROWS_CONFIG.map(async (cfg) => {
+      const res = await searchArchiveMovies({
+        category: cfg.id,
+        page: 1,
+        limit: 20,
+      });
+      return { cfg, res };
+    }),
+  );
+
+  const seen = new Set<string>();
+  const rows: ArchiveHomeRow[] = [];
+  let totalAvailable = 0;
+
+  for (const outcome of results) {
+    if (outcome.status !== 'fulfilled') continue;
+    const { cfg, res } = outcome.value;
+    totalAvailable = Math.max(totalAvailable, res.total);
+    const uniqueMovies = res.movies.filter((m) => {
+      if (seen.has(m.identifier)) return false;
+      seen.add(m.identifier);
+      return true;
+    });
+    if (uniqueMovies.length > 0) {
+      rows.push({
+        id: cfg.id,
+        title: cfg.title,
+        subtitle: cfg.subtitle,
+        movies: uniqueMovies.slice(0, 16),
+      });
+    }
+  }
+
+  return { rows, totalAvailable };
 }
 
 export async function getArchiveMovieStream(identifier: string): Promise<ArchiveStreamDetail | null> {

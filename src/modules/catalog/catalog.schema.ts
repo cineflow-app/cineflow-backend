@@ -3,10 +3,17 @@ import { z } from 'zod';
 export const archiveQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
   category: z
-    .enum(['all', 'classic', 'scifi', 'horror', 'animation', 'comedy', 'documentary'])
+    .enum(['all', 'classic', 'action', 'scifi', 'horror', 'animation', 'comedy', 'documentary'])
     .default('all'),
   page: z.coerce.number().int().min(1).max(50).default(1),
   limit: z.coerce.number().int().min(1).max(48).default(24),
+});
+
+export const bulkSyncArchiveSchema = z.object({
+  category: z
+    .enum(['all', 'classic', 'action', 'scifi', 'horror', 'animation', 'comedy', 'documentary'])
+    .default('classic'),
+  count: z.coerce.number().int().min(1).max(40).default(20),
 });
 
 export const archiveIdentifierSchema = z

@@ -5,12 +5,15 @@ import { apiCache } from '../../utils/cache.js';
 import {
   archiveIdentifierSchema,
   archiveQuerySchema,
+  bulkSyncArchiveSchema,
   importArchiveMovieSchema,
   tmdbDiscoverQuerySchema,
   tmdbIdSchema,
 } from './catalog.schema.js';
 import {
+  ARCHIVE_CATEGORY_GENRE_MAP,
   discoverTmdbMovies,
+  getArchiveHomeRows,
   getArchiveMovieStream,
   getTmdbMovieDetail,
   isTmdbConfigured,
@@ -47,6 +50,99 @@ export async function catalogRoutes(app: FastifyInstance) {
         message: 'Tạm thời không thể kết nối kho phim Internet Archive. Vui lòng thử lại sau.',
       });
     }
+  });
+
+  // GET /api/catalog/archive/home-rows — 6 hàng thể loại Netflix (~100 phim thật xem ngay)
+  app.get('/archive/home-rows', async (_request, reply) => {
+    try {
+      const result = await apiCache.getOrFetch(
+        'catalog:archive:home-rows',
+        () => getArchiveHomeRows(),
+        15 * 60_000,
+        60 * 60_000,
+      );
+      reply.header('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=900');
+      return reply.send(result);
+    } catch (err) {
+      app.log.warn(err, 'Failed to fetch Internet Archive home rows');
+      return reply.code(502).send({
+        error: 'UpstreamError',
+        message: 'Tạm thời không thể tải danh mục phim mở rộng.',
+      });
+    }
+  });
+
+  // POST /api/catalog/archive/bulk-sync — Admin đồng bộ hàng loạt phim thật vào PostgreSQL
+  app.post('/archive/bulk-sync', { preHandler: [requireAdmin] }, async (request, reply) => {
+    const parsed = bulkSyncArchiveSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: 'ValidationError',
+        message: 'Tham số đồng bộ hàng loạt không hợp lệ.',
+        details: parsed.error.flatten().fieldErrors,
+      });
+    }
+
+    const { category, count } = parsed.data;
+    const searchRes = await searchArchiveMovies({ category, page: 1, limit: Math.min(48, count + 8) });
+    const genreInfo = ARCHIVE_CATEGORY_GENRE_MAP[category] || ARCHIVE_CATEGORY_GENRE_MAP.classic;
+
+    const genre = await prisma.genre.upsert({
+      where: { slug: genreInfo.slug },
+      update: { name: genreInfo.name },
+      create: genreInfo,
+    });
+
+    let synced = 0;
+    let skipped = 0;
+    const candidates = searchRes.movies.slice(0, count);
+
+    // Resolve stream URLs in small batches of 5 to stay fast and polite to archive.org
+    for (let i = 0; i < candidates.length; i += 5) {
+      const batch = candidates.slice(i, i + 5);
+      const details = await Promise.all(
+        batch.map((item) => getArchiveMovieStream(item.identifier).catch(() => null)),
+      );
+
+      for (const detail of details) {
+        if (!detail) {
+          skipped += 1;
+          continue;
+        }
+        const slug = slugifyTitle(detail.title, detail.identifier);
+        const existing = await prisma.movie.findUnique({ where: { slug } });
+        if (existing) {
+          skipped += 1;
+          continue;
+        }
+
+        const created = await prisma.movie.create({
+          data: {
+            slug,
+            title: detail.title,
+            description: detail.description,
+            releaseYear: detail.releaseYear,
+            durationSeconds: detail.durationSeconds,
+            posterUrl: detail.posterUrl,
+            backdropUrl: detail.backdropUrl,
+            streamUrl: detail.streamUrl,
+            rating: Number((7.2 + Math.random() * 1.4).toFixed(1)),
+            featured: false,
+            isPublished: true,
+            genres: {
+              create: [{ genreId: genre.id }],
+            },
+          },
+        });
+        if (created) synced += 1;
+      }
+    }
+
+    apiCache.invalidatePrefix('movies:');
+    apiCache.invalidatePrefix('genres:');
+    const totalInDb = await prisma.movie.count({ where: { isPublished: true } });
+
+    return reply.send({ synced, skipped, totalInDb, category });
   });
 
   // GET /api/catalog/archive/:identifier/stream — Lấy link phát trực tiếp MP4 của phim Archive
