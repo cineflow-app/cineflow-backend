@@ -12,6 +12,12 @@ export interface ArchiveMovieItem {
   runtimeText: string | null;
 }
 
+export interface ArchiveQualitySource {
+  label: string;
+  url: string;
+  sizeMb: number;
+}
+
 export interface ArchiveStreamDetail {
   identifier: string;
   title: string;
@@ -21,6 +27,7 @@ export interface ArchiveStreamDetail {
   posterUrl: string;
   backdropUrl: string;
   streamUrl: string;
+  qualities: ArchiveQualitySource[];
   subjects: string[];
   sourceUrl: string;
 }
@@ -154,6 +161,56 @@ interface ArchiveFileEntry {
   format?: string;
   size?: string | number;
   length?: string | number;
+  height?: string | number;
+}
+
+export function buildArchiveQualitySources(
+  identifier: string,
+  files: ArchiveFileEntry[],
+): ArchiveQualitySource[] {
+  const mp4Files = files.filter((f) => {
+    const name = (f.name || '').toLowerCase();
+    const fmt = (f.format || '').toLowerCase();
+    if (name.includes('sample') || name.includes('trailer') || name.includes('preview')) return false;
+    return name.endsWith('.mp4') || fmt.includes('mpeg4') || fmt.includes('h.264');
+  });
+
+  const mapped = mp4Files
+    .filter((f): f is ArchiveFileEntry & { name: string } => Boolean(f.name))
+    .map((f) => {
+      const encodedName = f.name
+        .split('/')
+        .map((segment) => encodeURIComponent(segment))
+        .join('/');
+      const url = `https://archive.org/download/${encodeURIComponent(identifier)}/${encodedName}`;
+      const sizeMb = Math.round(Number(f.size || 0) / (1024 * 1024));
+      const h = Number(f.height || 0);
+      const is512 = f.name.toLowerCase().includes('_512kb');
+      let label = 'Bản chuẩn';
+      if (h >= 1000) label = '1080p Full HD';
+      else if (h >= 700) label = '720p HD';
+      else if (is512) label = 'Tiết kiệm (Tải nhanh)';
+      else if (sizeMb > 700) label = 'Bản HD Gốc';
+      else if (h > 0) label = `${h}p`;
+
+      return { label, url, sizeMb, height: h, is512 };
+    })
+    .sort((a, b) => b.height - a.height || b.sizeMb - a.sizeMb);
+
+  // Deduplicate by label (keep highest quality per label)
+  const seen = new Set<string>();
+  const unique: ArchiveQualitySource[] = [];
+  for (const item of mapped) {
+    const key = `${item.label}:${item.sizeMb}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push({
+      label: item.sizeMb > 0 ? `${item.label} (${item.sizeMb}MB)` : item.label,
+      url: item.url,
+      sizeMb: item.sizeMb,
+    });
+  }
+  return unique.slice(0, 4);
 }
 
 export function pickBestArchiveMp4(files: ArchiveFileEntry[]): ArchiveFileEntry | null {
@@ -395,9 +452,11 @@ export async function getArchiveMovieStream(identifier: string): Promise<Archive
       ? data.metadata.subject.split(/[,;]/).map((s) => s.trim())
       : [];
 
+  const qualities = buildArchiveQualitySources(identifier, data.files);
+
   return {
     identifier,
-    title: stripHtml(rawTitle) || identifier,
+    title: cleanTitle,
     description:
       stripHtml(data.metadata.description).slice(0, 2800) ||
       'Bộ phim kinh điển miễn phí bản quyền công cộng (Public Domain) được phát trực tiếp từ Internet Archive.',
@@ -406,6 +465,7 @@ export async function getArchiveMovieStream(identifier: string): Promise<Archive
     posterUrl: thumb,
     backdropUrl: thumb,
     streamUrl,
+    qualities,
     subjects: rawSubjects.filter(Boolean).slice(0, 5),
     sourceUrl: `https://archive.org/details/${encodeURIComponent(identifier)}`,
   };
