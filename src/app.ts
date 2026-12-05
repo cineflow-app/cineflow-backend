@@ -69,7 +69,13 @@ export async function buildApp() {
   app.get('/api/health', async (_request, reply) => {
     try {
       await prisma.$queryRaw`SELECT 1`;
-      return reply.send({ status: 'ok', database: 'connected', timestamp: new Date().toISOString() });
+      return reply.send({
+        status: 'ok',
+        version: '2.0.0',
+        runtime: process.env.VERCEL ? 'vercel-serverless' : 'node',
+        database: 'connected',
+        timestamp: new Date().toISOString(),
+      });
     } catch {
       return reply.code(503).send({ status: 'degraded', database: 'disconnected' });
     }
