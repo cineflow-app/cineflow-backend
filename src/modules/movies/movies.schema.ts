@@ -8,6 +8,24 @@ const safeHttpUrl = z
     message: 'Chỉ chấp nhận URL http:// hoặc https://',
   });
 
+const safeMediaUrl = z
+  .string()
+  .trim()
+  .refine(
+    (u) =>
+      u.startsWith('/images/') ||
+      ((u.startsWith('https://') || u.startsWith('http://')) &&
+        (() => {
+          try {
+            new URL(u);
+            return true;
+          } catch {
+            return false;
+          }
+        })()),
+    { message: 'Chỉ chấp nhận URL http(s):// hoặc đường dẫn /images/...' },
+  );
+
 export const listMoviesQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
   genre: z.string().trim().max(60).optional(),
@@ -29,8 +47,8 @@ export const createMovieSchema = z.object({
   description: z.string().trim().min(10, 'Mô tả cần ít nhất 10 ký tự').max(3000),
   releaseYear: z.coerce.number().int().min(1900).max(2100),
   durationSeconds: z.coerce.number().int().min(1).max(86400),
-  posterUrl: safeHttpUrl,
-  backdropUrl: safeHttpUrl,
+  posterUrl: safeMediaUrl,
+  backdropUrl: safeMediaUrl,
   streamUrl: safeHttpUrl,
   trailerUrl: safeHttpUrl.optional().or(z.literal('')),
   rating: z.coerce.number().min(0).max(10).default(0),

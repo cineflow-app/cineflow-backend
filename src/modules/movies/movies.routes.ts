@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../config/prisma.js';
 import { optionalAuth, requireAdmin } from '../../middlewares/auth.js';
+import { apiCache } from '../../utils/cache.js';
 import {
   createMovieSchema,
   listMoviesQuerySchema,
@@ -36,10 +37,18 @@ function serializeMovie(
 export async function moviesRoutes(app: FastifyInstance) {
   // GET /api/movies/genres
   app.get('/genres', async (_request, reply) => {
+    const cached = apiCache.get<{ genres: unknown[] }>('genres:all');
+    if (cached) {
+      reply.header('Cache-Control', 'public, max-age=60');
+      return reply.send(cached);
+    }
     const genres = await prisma.genre.findMany({
       orderBy: { name: 'asc' },
     });
-    return reply.send({ genres });
+    const payload = { genres };
+    apiCache.set('genres:all', payload, 60_000);
+    reply.header('Cache-Control', 'public, max-age=60');
+    return reply.send(payload);
   });
 
   // GET /api/movies
@@ -54,6 +63,13 @@ export async function moviesRoutes(app: FastifyInstance) {
     }
 
     const { q, genre, year, featured, page, limit } = parsed.data;
+    const cacheKey = `movies:list:${JSON.stringify(parsed.data)}`;
+    const cached = apiCache.get<unknown>(cacheKey);
+    if (cached) {
+      reply.header('Cache-Control', 'public, max-age=30');
+      return reply.send(cached);
+    }
+
     const where: Prisma.MovieWhereInput = { isPublished: true };
 
     if (q) {
@@ -83,7 +99,7 @@ export async function moviesRoutes(app: FastifyInstance) {
       }),
     ]);
 
-    return reply.send({
+    const payload = {
       movies: items.map(serializeMovie),
       pagination: {
         page,
@@ -91,7 +107,10 @@ export async function moviesRoutes(app: FastifyInstance) {
         total,
         totalPages: Math.ceil(total / limit),
       },
-    });
+    };
+    apiCache.set(cacheKey, payload, 30_000);
+    reply.header('Cache-Control', 'public, max-age=30');
+    return reply.send(payload);
   });
 
   // GET /api/movies/:slug
@@ -167,6 +186,7 @@ export async function moviesRoutes(app: FastifyInstance) {
       include: { genres: { include: { genre: true } } },
     });
 
+    apiCache.invalidatePrefix('movies:');
     return reply.code(201).send({ movie: serializeMovie(created) });
   });
 
@@ -213,6 +233,7 @@ export async function moviesRoutes(app: FastifyInstance) {
         });
       });
 
+      apiCache.invalidatePrefix('movies:');
       return reply.send({ movie: serializeMovie(updated) });
     },
   );
@@ -229,6 +250,7 @@ export async function moviesRoutes(app: FastifyInstance) {
       }
 
       await prisma.movie.delete({ where: { id } });
+      apiCache.invalidatePrefix('movies:');
       return reply.send({ ok: true });
     },
   );
