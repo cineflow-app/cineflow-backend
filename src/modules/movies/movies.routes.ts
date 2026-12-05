@@ -37,17 +37,18 @@ function serializeMovie(
 export async function moviesRoutes(app: FastifyInstance) {
   // GET /api/movies/genres
   app.get('/genres', async (_request, reply) => {
-    const cached = apiCache.get<{ genres: unknown[] }>('genres:all');
-    if (cached) {
-      reply.header('Cache-Control', 'public, max-age=60');
-      return reply.send(cached);
-    }
-    const genres = await prisma.genre.findMany({
-      orderBy: { name: 'asc' },
-    });
-    const payload = { genres };
-    apiCache.set('genres:all', payload, 60_000);
-    reply.header('Cache-Control', 'public, max-age=60');
+    const payload = await apiCache.getOrFetch(
+      'genres:all',
+      async () => {
+        const genres = await prisma.genre.findMany({
+          orderBy: { name: 'asc' },
+        });
+        return { genres };
+      },
+      60_000,
+      300_000,
+    );
+    reply.header('Cache-Control', 'public, max-age=60, s-maxage=120, stale-while-revalidate=600');
     return reply.send(payload);
   });
 
@@ -104,28 +105,34 @@ export async function moviesRoutes(app: FastifyInstance) {
       title: [{ title: 'asc' }],
     };
 
-    const [total, items] = await prisma.$transaction([
-      prisma.movie.count({ where }),
-      prisma.movie.findMany({
-        where,
-        include: { genres: { include: { genre: true } } },
-        orderBy: orderByMap[sort],
-        skip: (page - 1) * limit,
-        take: limit,
-      }),
-    ]);
+    const payload = await apiCache.getOrFetch(
+      cacheKey,
+      async () => {
+        const [total, items] = await prisma.$transaction([
+          prisma.movie.count({ where }),
+          prisma.movie.findMany({
+            where,
+            include: { genres: { include: { genre: true } } },
+            orderBy: orderByMap[sort],
+            skip: (page - 1) * limit,
+            take: limit,
+          }),
+        ]);
 
-    const payload = {
-      movies: items.map(serializeMovie),
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit),
+        return {
+          movies: items.map(serializeMovie),
+          pagination: {
+            page,
+            limit,
+            total,
+            totalPages: Math.ceil(total / limit),
+          },
+        };
       },
-    };
-    apiCache.set(cacheKey, payload, 30_000);
-    reply.header('Cache-Control', 'public, max-age=30');
+      30_000,
+      180_000,
+    );
+    reply.header('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=300');
     return reply.send(payload);
   });
 

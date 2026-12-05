@@ -31,16 +31,14 @@ export async function catalogRoutes(app: FastifyInstance) {
     }
 
     const cacheKey = `catalog:archive:${JSON.stringify(parsed.data)}`;
-    const cached = apiCache.get<unknown>(cacheKey);
-    if (cached) {
-      reply.header('Cache-Control', 'public, max-age=300');
-      return reply.send(cached);
-    }
-
     try {
-      const result = await searchArchiveMovies(parsed.data);
-      apiCache.set(cacheKey, result, 10 * 60_000);
-      reply.header('Cache-Control', 'public, max-age=300');
+      const result = await apiCache.getOrFetch(
+        cacheKey,
+        () => searchArchiveMovies(parsed.data),
+        10 * 60_000,
+        30 * 60_000,
+      );
+      reply.header('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
       return reply.send(result);
     } catch (err) {
       app.log.warn(err, 'Failed to fetch Internet Archive catalog');
@@ -65,24 +63,21 @@ export async function catalogRoutes(app: FastifyInstance) {
 
       const identifier = parsedId.data;
       const cacheKey = `catalog:archive:stream:${identifier}`;
-      const cached = apiCache.get<unknown>(cacheKey);
-      if (cached) {
-        reply.header('Cache-Control', 'public, max-age=600');
-        return reply.send(cached);
-      }
-
       try {
-        const movie = await getArchiveMovieStream(identifier);
+        const movie = await apiCache.getOrFetch(
+          cacheKey,
+          () => getArchiveMovieStream(identifier),
+          30 * 60_000,
+          60 * 60_000,
+        );
         if (!movie) {
           return reply.code(404).send({
             error: 'NotFound',
             message: 'Không tìm thấy luồng video MP4 khả dụng cho bộ phim này.',
           });
         }
-        const payload = { movie };
-        apiCache.set(cacheKey, payload, 30 * 60_000);
-        reply.header('Cache-Control', 'public, max-age=600');
-        return reply.send(payload);
+        reply.header('Cache-Control', 'public, max-age=300, s-maxage=600, stale-while-revalidate=1800');
+        return reply.send({ movie });
       } catch (err) {
         app.log.warn(err, 'Failed to resolve Archive stream');
         return reply.code(502).send({
@@ -191,18 +186,15 @@ export async function catalogRoutes(app: FastifyInstance) {
     }
 
     const cacheKey = `catalog:tmdb:discover:${JSON.stringify(parsed.data)}`;
-    const cached = apiCache.get<unknown>(cacheKey);
-    if (cached) {
-      reply.header('Cache-Control', 'public, max-age=300');
-      return reply.send(cached);
-    }
-
     try {
-      const result = await discoverTmdbMovies(parsed.data);
-      const payload = { configured: true, ...result };
-      apiCache.set(cacheKey, payload, 10 * 60_000);
-      reply.header('Cache-Control', 'public, max-age=300');
-      return reply.send(payload);
+      const result = await apiCache.getOrFetch(
+        cacheKey,
+        () => discoverTmdbMovies(parsed.data),
+        10 * 60_000,
+        30 * 60_000,
+      );
+      reply.header('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
+      return reply.send({ configured: true, ...result });
     } catch (err) {
       app.log.warn(err, 'Failed to fetch TMDB discover');
       return reply.code(502).send({
@@ -230,18 +222,15 @@ export async function catalogRoutes(app: FastifyInstance) {
     }
 
     const cacheKey = `catalog:tmdb:detail:${parsedId.data}`;
-    const cached = apiCache.get<unknown>(cacheKey);
-    if (cached) {
-      reply.header('Cache-Control', 'public, max-age=600');
-      return reply.send(cached);
-    }
-
     try {
-      const movie = await getTmdbMovieDetail(parsedId.data);
-      const payload = { movie };
-      apiCache.set(cacheKey, payload, 30 * 60_000);
-      reply.header('Cache-Control', 'public, max-age=600');
-      return reply.send(payload);
+      const movie = await apiCache.getOrFetch(
+        cacheKey,
+        () => getTmdbMovieDetail(parsedId.data),
+        30 * 60_000,
+        60 * 60_000,
+      );
+      reply.header('Cache-Control', 'public, max-age=300, s-maxage=600, stale-while-revalidate=1800');
+      return reply.send({ movie });
     } catch (err) {
       app.log.warn(err, 'Failed to fetch TMDB detail');
       return reply.code(502).send({
