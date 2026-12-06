@@ -11,6 +11,7 @@ import { historyRoutes } from './modules/history/history.routes.js';
 import { watchlistRoutes } from './modules/watchlist/watchlist.routes.js';
 import { catalogRoutes } from './modules/catalog/catalog.routes.js';
 import { reviewsRoutes } from './modules/reviews/reviews.routes.js';
+import { aiRoutes } from './modules/ai/ai.routes.js';
 
 export async function buildApp() {
   const app = Fastify({
@@ -19,6 +20,7 @@ export async function buildApp() {
       redact: ['req.headers.authorization', 'req.headers.cookie'],
     },
     trustProxy: true,
+    bodyLimit: 1_048_576, // 1MB max JSON payload against DoS
   });
 
   // Security headers (CSP, HSTS, X-Frame-Options, X-Content-Type-Options...)
@@ -88,6 +90,7 @@ export async function buildApp() {
   await app.register(watchlistRoutes, { prefix: '/api/watchlist' });
   await app.register(catalogRoutes, { prefix: '/api/catalog' });
   await app.register(reviewsRoutes, { prefix: '/api/reviews' });
+  await app.register(aiRoutes, { prefix: '/api/ai' });
 
   return app;
 }
