@@ -992,18 +992,165 @@ export const CURATED_YOUTUBE_MOVIES: YoutubeMovieItem[] = [
   }),
 ];
 
+export interface YoutubeRssChannel {
+  channelId: string;
+  name: string;
+  region: 'vn' | 'intl';
+  tags: string[];
+}
+
+export const YOUTUBE_RSS_CHANNELS: YoutubeRssChannel[] = [
+  // Official Vietnamese Film & Web-Drama Channels (verified live RSS)
+  {
+    channelId: 'UCrS7tv883mVqv07HKgVuwAA',
+    name: 'THVL Phim',
+    region: 'vn',
+    tags: ['Việt Nam', 'Phim Bộ', 'THVL'],
+  },
+  {
+    channelId: 'UCqL0-EknCK4m5pHrH79fOcw',
+    name: 'TRẤN THÀNH TOWN',
+    region: 'vn',
+    tags: ['Việt Nam', 'Web Drama', 'Giải trí'],
+  },
+  // Official International 4K / Full HD Film Channels (verified live RSS)
+  {
+    channelId: 'UC7sDT8jZ76VLV1u__krUutA',
+    name: 'DUST',
+    region: 'intl',
+    tags: ['Quốc tế', 'Viễn tưởng', '4K'],
+  },
+  {
+    channelId: 'UCTMt7iMWa7jy0fNXIktwyLA',
+    name: 'Omeleto',
+    region: 'intl',
+    tags: ['Quốc tế', 'Điện ảnh độc lập', 'Đoạt giải'],
+  },
+  {
+    channelId: 'UCMOB6uDg7e-h8OuCw8dK2_Q',
+    name: 'ALTER',
+    region: 'intl',
+    tags: ['Quốc tế', 'Kinh dị', 'Bí ẩn'],
+  },
+  {
+    channelId: 'UCz75RVbH8q2jdBJ4SnwuZZQ',
+    name: 'Blender Studio',
+    region: 'intl',
+    tags: ['Quốc tế', 'Hoạt hình 4K', 'Open Movie'],
+  },
+];
+
+function decodeXmlEntities(raw: string): string {
+  return raw
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&#x27;/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function parseYoutubeAtomFeed(
+  xml: string,
+  channel: YoutubeRssChannel,
+): YoutubeMovieItem[] {
+  const entries = xml.match(/<entry>[\s\S]*?<\/entry>/g) || [];
+  const items: YoutubeMovieItem[] = [];
+
+  for (const entry of entries) {
+    const idMatch = entry.match(/<yt:videoId>([A-Za-z0-9_-]{11})<\/yt:videoId>/);
+    const titleMatch = entry.match(/<title>([\s\S]*?)<\/title>/);
+    if (!idMatch || !titleMatch) continue;
+
+    const videoId = idMatch[1];
+    const title = decodeXmlEntities(titleMatch[1]);
+    // Skip ultra-short vertical #shorts clips to keep cinema quality
+    if (/#shorts\b/i.test(title)) continue;
+
+    const pubMatch = entry.match(/<published>(\d{4})-/);
+    const descMatch = entry.match(/<media:description>([\s\S]*?)<\/media:description>/);
+    const authorMatch = entry.match(/<author>\s*<name>([\s\S]*?)<\/name>/);
+
+    const releaseYear = pubMatch ? Number(pubMatch[1]) : new Date().getFullYear();
+    const rawDesc = descMatch ? decodeXmlEntities(descMatch[1]) : '';
+    const description =
+      rawDesc.slice(0, 320) ||
+      `Phát hành chính thức trên kênh ${channel.name} với chất lượng Full HD.`;
+
+    items.push(
+      buildYoutubeMovieItem({
+        videoId,
+        title,
+        description,
+        channelTitle: authorMatch ? decodeXmlEntities(authorMatch[1]) : channel.name,
+        releaseYear,
+        durationLabel: 'Full HD',
+        region: channel.region,
+        qualityLabel: channel.region === 'intl' ? '4K / Full HD' : 'Full HD 1080p',
+        tags: channel.tags,
+      }),
+    );
+  }
+
+  return items;
+}
+
+async function fetchYoutubeRssMovies(region: 'all' | 'vn' | 'intl'): Promise<YoutubeMovieItem[]> {
+  const targetChannels = YOUTUBE_RSS_CHANNELS.filter(
+    (c) => region === 'all' || c.region === region,
+  );
+
+  const results = await Promise.allSettled(
+    targetChannels.map(async (channel) => {
+      const res = await fetch(
+        `https://www.youtube.com/feeds/videos.xml?channel_id=${channel.channelId}`,
+        {
+          signal: AbortSignal.timeout(4500),
+          headers: { 'User-Agent': 'CineFlow/2.0' },
+        },
+      );
+      if (!res.ok) return [];
+      const xml = await res.text();
+      return parseYoutubeAtomFeed(xml, channel).slice(0, 8);
+    }),
+  );
+
+  // Interleave channels so the feed has rich variety across channels
+  const buckets: YoutubeMovieItem[][] = results
+    .filter((r): r is PromiseFulfilledResult<YoutubeMovieItem[]> => r.status === 'fulfilled')
+    .map((r) => r.value);
+
+  const interleaved: YoutubeMovieItem[] = [];
+  const seen = new Set<string>();
+  const maxLen = Math.max(0, ...buckets.map((b) => b.length));
+
+  for (let i = 0; i < maxLen; i += 1) {
+    for (const bucket of buckets) {
+      const item = bucket[i];
+      if (item && !seen.has(item.videoId)) {
+        seen.add(item.videoId);
+        interleaved.push(item);
+      }
+    }
+  }
+
+  return interleaved;
+}
+
 export async function searchYoutubeMovies(params: {
   region: 'all' | 'vn' | 'intl';
   q?: string;
   limit: number;
 }): Promise<{
   configured: boolean;
-  source: 'youtube-api' | 'curated';
+  source: 'youtube-api' | 'youtube-rss' | 'curated';
   movies: YoutubeMovieItem[];
 }> {
-  const filterCurated = () => {
+  const filterByQuery = (list: YoutubeMovieItem[]) => {
     const queryLower = (params.q || '').trim().toLowerCase();
-    return CURATED_YOUTUBE_MOVIES.filter((item) => {
+    return list.filter((item) => {
       if (params.region !== 'all' && item.region !== params.region) return false;
       if (!queryLower) return true;
       return (
@@ -1012,83 +1159,90 @@ export async function searchYoutubeMovies(params: {
         item.channelTitle.toLowerCase().includes(queryLower) ||
         item.tags.some((t) => t.toLowerCase().includes(queryLower))
       );
-    }).slice(0, params.limit);
+    });
   };
 
-  if (!isYoutubeConfigured()) {
-    return {
-      configured: false,
-      source: 'curated',
-      movies: filterCurated(),
-    };
-  }
+  if (isYoutubeConfigured()) {
+    try {
+      const defaultQuery =
+        params.region === 'vn'
+          ? 'phim việt nam full hd official web drama'
+          : params.region === 'intl'
+            ? 'official full movie sci-fi short film 4k'
+            : 'official full movie 4k hd';
 
-  try {
-    const defaultQuery =
-      params.region === 'vn'
-        ? 'phim việt nam full hd official web drama'
-        : params.region === 'intl'
-          ? 'official full movie sci-fi short film 4k'
-          : 'official full movie 4k hd';
+      const url = new URL('https://www.googleapis.com/youtube/v3/search');
+      url.searchParams.set('part', 'snippet');
+      url.searchParams.set('type', 'video');
+      url.searchParams.set('videoEmbeddable', 'true');
+      url.searchParams.set('safeSearch', 'strict');
+      url.searchParams.set('videoDuration', 'long');
+      url.searchParams.set('maxResults', String(Math.min(20, params.limit)));
+      url.searchParams.set('q', params.q?.trim() || defaultQuery);
+      if (params.region === 'vn') {
+        url.searchParams.set('regionCode', 'VN');
+        url.searchParams.set('relevanceLanguage', 'vi');
+      }
+      url.searchParams.set('key', env.YOUTUBE_API_KEY);
 
-    const url = new URL('https://www.googleapis.com/youtube/v3/search');
-    url.searchParams.set('part', 'snippet');
-    url.searchParams.set('type', 'video');
-    url.searchParams.set('videoEmbeddable', 'true');
-    url.searchParams.set('safeSearch', 'strict');
-    url.searchParams.set('videoDuration', 'long');
-    url.searchParams.set('maxResults', String(Math.min(20, params.limit)));
-    url.searchParams.set('q', params.q?.trim() || defaultQuery);
-    if (params.region === 'vn') {
-      url.searchParams.set('regionCode', 'VN');
-      url.searchParams.set('relevanceLanguage', 'vi');
-    }
-    url.searchParams.set('key', env.YOUTUBE_API_KEY);
+      const res = await fetch(url.toString(), { signal: AbortSignal.timeout(8000) });
+      if (!res.ok) throw new Error(`YouTube API HTTP ${res.status}`);
 
-    const res = await fetch(url.toString(), { signal: AbortSignal.timeout(8000) });
-    if (!res.ok) throw new Error(`YouTube API HTTP ${res.status}`);
+      const data = (await res.json()) as {
+        items?: Array<{
+          id?: { videoId?: string };
+          snippet?: {
+            title?: string;
+            description?: string;
+            channelTitle?: string;
+            publishedAt?: string;
+          };
+        }>;
+      };
 
-    const data = (await res.json()) as {
-      items?: Array<{
-        id?: { videoId?: string };
-        snippet?: {
-          title?: string;
-          description?: string;
-          channelTitle?: string;
-          publishedAt?: string;
-        };
-      }>;
-    };
-
-    const liveItems: YoutubeMovieItem[] = (data.items || [])
-      .filter((it) => Boolean(it.id?.videoId))
-      .map((it) => {
-        const videoId = it.id!.videoId!;
-        const year = Number(it.snippet?.publishedAt?.slice(0, 4)) || new Date().getFullYear();
-        return buildYoutubeMovieItem({
-          videoId,
-          title: stripHtml(it.snippet?.title || 'Phim YouTube Full HD'),
-          description: stripHtml(it.snippet?.description || 'Phim phát hành công khai trên YouTube.'),
-          channelTitle: it.snippet?.channelTitle || 'YouTube Official',
-          releaseYear: year,
-          durationLabel: 'Full HD',
-          region: params.region === 'vn' ? 'vn' : 'intl',
-          qualityLabel: 'Full HD 1080p',
-          tags: params.region === 'vn' ? ['Việt Nam', 'YouTube Official'] : ['Quốc tế', 'Full HD'],
+      const liveItems: YoutubeMovieItem[] = (data.items || [])
+        .filter((it) => Boolean(it.id?.videoId))
+        .map((it) => {
+          const videoId = it.id!.videoId!;
+          const year = Number(it.snippet?.publishedAt?.slice(0, 4)) || new Date().getFullYear();
+          return buildYoutubeMovieItem({
+            videoId,
+            title: stripHtml(it.snippet?.title || 'Phim YouTube Full HD'),
+            description: stripHtml(it.snippet?.description || 'Phim phát hành công khai trên YouTube.'),
+            channelTitle: it.snippet?.channelTitle || 'YouTube Official',
+            releaseYear: year,
+            durationLabel: 'Full HD',
+            region: params.region === 'vn' ? 'vn' : 'intl',
+            qualityLabel: 'Full HD 1080p',
+            tags: params.region === 'vn' ? ['Việt Nam', 'YouTube Official'] : ['Quốc tế', 'Full HD'],
+          });
         });
-      });
 
-    if (liveItems.length > 0) {
-      return { configured: true, source: 'youtube-api', movies: liveItems.slice(0, params.limit) };
+      if (liveItems.length > 0) {
+        return { configured: true, source: 'youtube-api', movies: liveItems.slice(0, params.limit) };
+      }
+    } catch {
+      // Fall through to zero-key official RSS feeds
     }
-  } catch {
-    // Graceful fallback to curated verified list
   }
 
+  // Zero-key Official YouTube Channel RSS Feeds + Curated verified fallback
+  const rssItems = await fetchYoutubeRssMovies(params.region);
+  const seen = new Set<string>();
+  const merged: YoutubeMovieItem[] = [];
+
+  for (const item of [...rssItems, ...CURATED_YOUTUBE_MOVIES]) {
+    if (!seen.has(item.videoId)) {
+      seen.add(item.videoId);
+      merged.push(item);
+    }
+  }
+
+  const filtered = filterByQuery(merged).slice(0, params.limit);
   return {
-    configured: isYoutubeConfigured(),
-    source: 'curated',
-    movies: filterCurated(),
+    configured: true,
+    source: rssItems.length > 0 ? 'youtube-rss' : 'curated',
+    movies: filtered,
   };
 }
 

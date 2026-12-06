@@ -81,6 +81,39 @@ describe('Catalog helper utilities', () => {
     );
   });
 
+  it('parses YouTube Atom RSS XML feeds and skips #shorts clips', () => {
+    const xml = `
+      <feed>
+        <entry>
+          <yt:videoId>AbCdEf12345</yt:videoId>
+          <title>Phim Việt Nam Mới &amp; Hay (2026)</title>
+          <published>2026-05-01T10:00:00+00:00</published>
+          <author><name>THVL Phim</name></author>
+          <media:description>Mô tả phim Full HD chính chủ.</media:description>
+        </entry>
+        <entry>
+          <yt:videoId>ZyXwVu98765</yt:videoId>
+          <title>Clip ngắn #shorts</title>
+          <published>2026-05-01T10:00:00+00:00</published>
+        </entry>
+      </feed>
+    `;
+    const parsed = service.parseYoutubeAtomFeed(xml, {
+      channelId: 'UCrS7tv883mVqv07HKgVuwAA',
+      name: 'THVL Phim',
+      region: 'vn',
+      tags: ['Việt Nam'],
+    });
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0]).toMatchObject({
+      videoId: 'AbCdEf12345',
+      title: 'Phim Việt Nam Mới & Hay (2026)',
+      releaseYear: 2026,
+      channelTitle: 'THVL Phim',
+      region: 'vn',
+    });
+  });
+
   it('returns curated Vietnamese and International YouTube Full HD movies when API key is not set', async () => {
     const vn = await service.searchYoutubeMovies({ region: 'vn', limit: 10 });
     expect(vn.movies.length).toBeGreaterThanOrEqual(4);
