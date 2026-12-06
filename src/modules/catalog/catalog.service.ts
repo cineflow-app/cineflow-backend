@@ -1013,14 +1013,7 @@ export interface YoutubeRssChannel {
 }
 
 export const YOUTUBE_RSS_CHANNELS: YoutubeRssChannel[] = [
-  // Official Licensed International FULL-LENGTH FEATURE FILM Channels (90-120 min movies only!)
-  {
-    channelId: 'UCGBzBkV-MinlBvHBzZawfLQ',
-    name: 'Movie Central',
-    region: 'intl',
-    tags: ['Quốc tế', 'Phim Lẻ Trọn Bộ', 'Full HD'],
-    requireFullMovieTitle: true,
-  },
+  // Official Licensed International FULL-LENGTH FEATURE FILM Channels (85-120 min movies only!)
   {
     channelId: 'UCVFYikepF-avelvuIaQ_lHA',
     name: 'Popcornflix',
@@ -1029,10 +1022,31 @@ export const YOUTUBE_RSS_CHANNELS: YoutubeRssChannel[] = [
     requireFullMovieTitle: true,
   },
   {
+    channelId: 'UC8IHAQMuiJdY6ALuhG7iU8Q',
+    name: 'FilmRise Movies',
+    region: 'intl',
+    tags: ['Quốc tế', 'FilmRise Full Movie', 'Full HD'],
+    requireFullMovieTitle: true,
+  },
+  {
+    channelId: 'UCpHaAKu74UHvcYCi2g_PvBQ',
+    name: 'Shout! Studios',
+    region: 'intl',
+    tags: ['Quốc tế', 'Shout! Full Movie', 'Full HD'],
+    requireFullMovieTitle: true,
+  },
+  {
     channelId: 'UC2u3R3pjOiPZu4LtTlKkxdw',
     name: 'Maverick Movies',
     region: 'intl',
     tags: ['Quốc tế', 'Phim Mới Trọn Bộ', 'Full HD'],
+    requireFullMovieTitle: true,
+  },
+  {
+    channelId: 'UCGBzBkV-MinlBvHBzZawfLQ',
+    name: 'Movie Central',
+    region: 'intl',
+    tags: ['Quốc tế', 'Phim Lẻ Trọn Bộ', 'Full HD'],
     requireFullMovieTitle: true,
   },
 ];
