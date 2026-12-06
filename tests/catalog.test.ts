@@ -81,36 +81,42 @@ describe('Catalog helper utilities', () => {
     );
   });
 
-  it('parses YouTube Atom RSS XML feeds and skips #shorts clips', () => {
+  it('parses YouTube Atom RSS XML feeds, keeps full movies, and rejects clips/previews/shorts', () => {
     const xml = `
       <feed>
         <entry>
           <yt:videoId>AbCdEf12345</yt:videoId>
-          <title>Phim Việt Nam Mới &amp; Hay (2026)</title>
+          <title>100 Degrees Below Zero | Full Sci-Fi Movie</title>
           <published>2026-05-01T10:00:00+00:00</published>
-          <author><name>THVL Phim</name></author>
-          <media:description>Mô tả phim Full HD chính chủ.</media:description>
+          <author><name>Movie Central</name></author>
+          <media:description>Full-length feature film.</media:description>
         </entry>
         <entry>
           <yt:videoId>ZyXwVu98765</yt:videoId>
           <title>Clip ngắn #shorts</title>
           <published>2026-05-01T10:00:00+00:00</published>
         </entry>
+        <entry>
+          <yt:videoId>PqRsTu54321</yt:videoId>
+          <title>Preview Tập 18[3] Official Trailer</title>
+          <published>2026-05-01T10:00:00+00:00</published>
+        </entry>
       </feed>
     `;
     const parsed = service.parseYoutubeAtomFeed(xml, {
-      channelId: 'UCrS7tv883mVqv07HKgVuwAA',
-      name: 'THVL Phim',
-      region: 'vn',
-      tags: ['Việt Nam'],
+      channelId: 'UCGBzBkV-MinlBvHBzZawfLQ',
+      name: 'Movie Central',
+      region: 'intl',
+      tags: ['Quốc tế'],
+      requireFullMovieTitle: true,
     });
     expect(parsed).toHaveLength(1);
     expect(parsed[0]).toMatchObject({
       videoId: 'AbCdEf12345',
-      title: 'Phim Việt Nam Mới & Hay (2026)',
+      title: '100 Degrees Below Zero | Full Sci-Fi Movie',
       releaseYear: 2026,
-      channelTitle: 'THVL Phim',
-      region: 'vn',
+      channelTitle: 'Movie Central',
+      region: 'intl',
     });
   });
 

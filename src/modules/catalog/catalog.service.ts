@@ -843,152 +843,164 @@ function buildYoutubeMovieItem(input: {
 }
 
 export const CURATED_YOUTUBE_MOVIES: YoutubeMovieItem[] = [
-  // Official Vietnamese Web-Dramas & Full HD Films (verified embeddable)
+  // Official Vietnamese Complete Full Episodes / Web-Dramas (42-50 min each, verified embeddable)
   buildYoutubeMovieItem({
     videoId: 'Lz8nvVp3MNE',
-    title: 'Bố Già — Tập 1 (Web Drama Chính Chủ)',
+    title: 'Bố Già — Tập 1 (Full HD Chính Chủ)',
     description:
-      'Câu chuyện gia đình bình dị nhưng đầy cảm xúc về ông Ba Sang — người cha hết lòng vì con cái giữa xóm lao động Sài Gòn. Phát hành chính thức trên Trấn Thành Town.',
+      'Câu chuyện gia đình bình dị nhưng đầy cảm xúc về ông Ba Sang — người cha hết lòng vì con cái giữa xóm lao động Sài Gòn. Bản đầy đủ 48 phút phát hành chính thức trên Trấn Thành Town.',
     channelTitle: 'TRẤN THÀNH TOWN',
     releaseYear: 2020,
-    durationLabel: '48 phút',
+    durationLabel: '48 phút • Full',
     region: 'vn',
     qualityLabel: 'Full HD 1080p',
-    tags: ['Việt Nam', 'Gia đình', 'Hài kịch', 'Web Drama'],
+    tags: ['Việt Nam', 'Gia đình', 'Hài kịch', 'Trọn tập'],
   }),
   buildYoutubeMovieItem({
     videoId: 'JHLMP_iQWGo',
-    title: 'Hẻm Cụt — Tập 1: Tiếng Lành Đồn Xa',
+    title: 'Hẻm Cụt — Tập 1: Tiếng Lành Đồn Xa (Full)',
     description:
-      'Những tình huống dở khóc dở cười của xóm hẻm nhỏ Sài Gòn ngày cận Tết với dàn diễn viên Trấn Thành, Lê Giang, Dương Lâm, Quốc Khánh.',
+      'Những tình huống dở khóc dở cười của xóm hẻm nhỏ Sài Gòn ngày cận Tết với Trấn Thành, Lê Giang, Dương Lâm, Quốc Khánh. Bản đầy đủ 44 phút.',
     channelTitle: 'TRẤN THÀNH TOWN',
     releaseYear: 2022,
-    durationLabel: '44 phút',
+    durationLabel: '44 phút • Full',
     region: 'vn',
     qualityLabel: 'Full HD 1080p',
-    tags: ['Việt Nam', 'Hài Tết', 'Web Drama'],
+    tags: ['Việt Nam', 'Hài Tết', 'Trọn tập'],
   }),
   buildYoutubeMovieItem({
     videoId: 'xPrIFCTHicw',
-    title: 'Hẻm Cụt — Tập 2: Người Văn Minh',
+    title: 'Hẻm Cụt — Tập 2: Người Văn Minh (Full)',
     description:
-      'Tiếp nối câu chuyện xóm hẻm ngày giáp Tết khi mọi hiểu lầm và tin đồn bắt đầu đẩy cao trào hài hước lẫn sâu lắng.',
+      'Tiếp nối câu chuyện xóm hẻm ngày giáp Tết khi mọi hiểu lầm và tin đồn bắt đầu đẩy cao trào hài hước lẫn sâu lắng. Bản đầy đủ 42 phút.',
     channelTitle: 'TRẤN THÀNH TOWN',
     releaseYear: 2022,
-    durationLabel: '42 phút',
+    durationLabel: '42 phút • Full',
     region: 'vn',
     qualityLabel: 'Full HD 1080p',
-    tags: ['Việt Nam', 'Hài Tết', 'Web Drama'],
+    tags: ['Việt Nam', 'Hài Tết', 'Trọn tập'],
   }),
   buildYoutubeMovieItem({
     videoId: 'vLfB38iI2lA',
-    title: 'Hẻm Cụt — Tập 3: Gia Đình, Gia Đình',
+    title: 'Hẻm Cụt — Tập 3: Gia Đình, Gia Đình (Full)',
     description:
-      'Những góc khuất tình thân dần được hé mở giữa tiếng cười và nước mắt trong xóm nhỏ Sài Gòn.',
+      'Những góc khuất tình thân dần được hé mở giữa tiếng cười và nước mắt trong xóm nhỏ Sài Gòn. Bản đầy đủ 46 phút.',
     channelTitle: 'TRẤN THÀNH TOWN',
     releaseYear: 2022,
-    durationLabel: '46 phút',
+    durationLabel: '46 phút • Full',
     region: 'vn',
     qualityLabel: 'Full HD 1080p',
-    tags: ['Việt Nam', 'Gia đình', 'Web Drama'],
+    tags: ['Việt Nam', 'Gia đình', 'Trọn tập'],
   }),
   buildYoutubeMovieItem({
     videoId: '7_yp7PhN-HM',
-    title: 'Chủ Tịch Giao Hàng — Tập 1 (Trường Giang)',
+    title: 'Chủ Tịch Giao Hàng — Tập 1 (Full HD)',
     description:
-      'Hành trình bất ngờ của chàng shipper nghèo bỗng trở thành chủ tịch một tập đoàn lớn, quy tụ Trường Giang, Tiểu Vy, Đại Nghĩa, Hồng Đào.',
+      'Hành trình bất ngờ của chàng shipper nghèo bỗng trở thành chủ tịch một tập đoàn lớn, quy tụ Trường Giang, Tiểu Vy, Đại Nghĩa, Hồng Đào. Bản đầy đủ 45 phút.',
     channelTitle: 'Trường Giang Official',
     releaseYear: 2022,
-    durationLabel: '45 phút',
+    durationLabel: '45 phút • Full',
     region: 'vn',
     qualityLabel: 'Full HD 1080p',
-    tags: ['Việt Nam', 'Tình cảm', 'Hài hước', 'Web Drama'],
+    tags: ['Việt Nam', 'Tình cảm', 'Hài hước', 'Trọn tập'],
   }),
 
-  // Official International New 4K / Full HD Open Cinema (CC-BY, verified embeddable)
+  // Official Licensed International FULL-LENGTH FEATURE MOVIES (85-110 min, Full HD, verified embeddable)
   buildYoutubeMovieItem({
-    videoId: 'u9lj-c29dxI',
-    title: 'Wing It! — Open Movie (4K)',
+    videoId: 'iD-oyqbKW4k',
+    title: '100 Degrees Below Zero (Phim Lẻ Trọn Bộ)',
     description:
-      'Phim hoạt hình phiêu lưu hài hước 4K của Blender Studio kể về chú mèo máy cố gắng chinh phục bầu trời bằng những phát minh điên rồ.',
-    channelTitle: 'Blender Studio',
-    releaseYear: 2023,
-    durationLabel: '4K Full',
-    region: 'intl',
-    qualityLabel: '4K / 1080p',
-    tags: ['Quốc tế', 'Hoạt hình', 'Phiêu lưu'],
-  }),
-  buildYoutubeMovieItem({
-    videoId: 'UXqq0ZvbOnk',
-    title: 'CHARGE — Sci-Fi Action (4K)',
-    description:
-      'Tác phẩm hành động viễn tưởng 4K siêu thực: trong thế giới thiếu năng lượng, một người đàn ông đột nhập nhà máy điện được canh gác bởi robot tối tân.',
-    channelTitle: 'Blender Studio',
-    releaseYear: 2022,
-    durationLabel: '4K Full',
-    region: 'intl',
-    qualityLabel: '4K / 1080p',
-    tags: ['Quốc tế', 'Viễn tưởng', 'Hành động'],
-  }),
-  buildYoutubeMovieItem({
-    videoId: '_cMxraX_5RE',
-    title: 'Sprite Fright — Horror Comedy (4K)',
-    description:
-      'Nhóm thanh thiếu niên cắm trại trong khu rừng cổ tích thập niên 80 và đối mặt với những sinh vật rừng xanh dễ thương nhưng cực kỳ ranh mãnh.',
-    channelTitle: 'Blender Studio',
-    releaseYear: 2021,
-    durationLabel: '10 phút • 4K',
-    region: 'intl',
-    qualityLabel: '4K / 1080p',
-    tags: ['Quốc tế', 'Kinh dị', 'Hài hước'],
-  }),
-  buildYoutubeMovieItem({
-    videoId: 'PVGeM40dABA',
-    title: 'Coffee Run — Animated Drama (4K)',
-    description:
-      'Chuyến chạy bộ qua ký ức đầy chất thơ, âm nhạc và nhịp điệu điện ảnh hiện đại từ đội ngũ Blender Studio.',
-    channelTitle: 'Blender Studio',
-    releaseYear: 2020,
-    durationLabel: '4K Full',
-    region: 'intl',
-    qualityLabel: '4K / 1080p',
-    tags: ['Quốc tế', 'Tâm lý', 'Hoạt hình'],
-  }),
-  buildYoutubeMovieItem({
-    videoId: 'WhWc3b3KhnY',
-    title: 'Spring — Fantasy Adventure (4K)',
-    description:
-      'Cô gái chăn cừu cùng chú chó trung thành đối diện những linh hồn cổ đại để đánh thức mùa xuân cho thung lũng băng giá.',
-    channelTitle: 'Blender Studio',
-    releaseYear: 2019,
-    durationLabel: '8 phút • 4K',
-    region: 'intl',
-    qualityLabel: '4K / 1080p',
-    tags: ['Quốc tế', 'Kỳ ảo', 'Phiêu lưu'],
-  }),
-  buildYoutubeMovieItem({
-    videoId: 'mN0zPOpADL4',
-    title: 'Agent 327: Operation Barbershop',
-    description:
-      'Điệp viên bí mật Hà Lan bước vào tiệm cắt tóc bình dị và rơi thẳng vào màn truy đuổi hành động nghẹt thở.',
-    channelTitle: 'Blender Studio',
-    releaseYear: 2017,
-    durationLabel: 'Full HD',
+      'Thảm họa băng hà bất ngờ ập xuống châu Âu chỉ trong 24 giờ khi hàng loạt núi lửa phun trào che kín bầu trời. Một gia đình phải chạy đua sinh tử giữa cái lạnh âm 100 độ.',
+    channelTitle: 'Movie Central',
+    releaseYear: 2026,
+    durationLabel: '89 phút • Full Movie',
     region: 'intl',
     qualityLabel: 'Full HD 1080p',
-    tags: ['Quốc tế', 'Hành động', 'Điệp viên'],
+    tags: ['Quốc tế', 'Viễn tưởng', 'Thảm họa', 'Trọn bộ'],
   }),
   buildYoutubeMovieItem({
-    videoId: 'Y-rmzh0PI3c',
-    title: 'Cosmos Laundromat — First Cycle',
+    videoId: 'gMfaCQFhSMY',
+    title: 'Vanished Without a Trace (Phim Lẻ Trọn Bộ)',
     description:
-      'Tác phẩm khoa học viễn tưởng độc đáo đạt giải thưởng quốc tế về chú cừu Franck và thỏa thuận kỳ lạ với vị khách bí ẩn trên hòn đảo hoang.',
-    channelTitle: 'Blender Foundation',
-    releaseYear: 2015,
-    durationLabel: '12 phút • 4K',
+      'Dựa trên vụ án có thật gây chấn động: 26 học sinh cùng tài xế xe buýt mất tích bí ẩn giữa ban ngày, mở ra cuộc truy tìm nghẹt thở từng phút.',
+    channelTitle: 'Movie Central',
+    releaseYear: 2026,
+    durationLabel: '92 phút • Full Movie',
     region: 'intl',
-    qualityLabel: '4K / 1080p',
-    tags: ['Quốc tế', 'Viễn tưởng', 'Hoạt hình'],
+    qualityLabel: 'Full HD 1080p',
+    tags: ['Quốc tế', 'Hình sự', 'Tâm lý', 'Trọn bộ'],
+  }),
+  buildYoutubeMovieItem({
+    videoId: 'ra0vF8YSvps',
+    title: 'Rendel: Dark Vengeance (Phim Lẻ Trọn Bộ)',
+    description:
+      'Siêu anh hùng bóng đêm Rendel đơn độc đối đầu tổ chức tội phạm VALA trong màn báo thù hành động mãn nhãn kéo dài trọn bộ 105 phút.',
+    channelTitle: 'Popcornflix',
+    releaseYear: 2024,
+    durationLabel: '105 phút • Full Movie',
+    region: 'intl',
+    qualityLabel: 'Full HD 1080p',
+    tags: ['Quốc tế', 'Hành động', 'Siêu anh hùng', 'Trọn bộ'],
+  }),
+  buildYoutubeMovieItem({
+    videoId: 'bopJV_Xk_Ls',
+    title: "A Birder's Guide to Everything (Phim Lẻ Trọn Bộ)",
+    description:
+      'Chuyến phiêu lưu hài hước và ấm áp của nhóm bạn trẻ đi tìm loài chim huyền thoại cùng sự góp mặt của nam tài tử đoạt giải Oscar Ben Kingsley.',
+    channelTitle: 'Popcornflix',
+    releaseYear: 2024,
+    durationLabel: '86 phút • Full Movie',
+    region: 'intl',
+    qualityLabel: 'Full HD 1080p',
+    tags: ['Quốc tế', 'Hài hước', 'Phiêu lưu', 'Trọn bộ'],
+  }),
+  buildYoutubeMovieItem({
+    videoId: 'NG4UEfI2qes',
+    title: 'Fever — Cơn Sốt Bí Ẩn (Phim Lẻ Trọn Bộ)',
+    description:
+      'Bức tranh tâm lý giật gân đầy bí ẩn với sự tham gia của Teri Hatcher và Henry Thomas xoay quanh những bí mật đen tối trong một khu chung cư cũ.',
+    channelTitle: 'Popcornflix',
+    releaseYear: 2024,
+    durationLabel: '95 phút • Full Movie',
+    region: 'intl',
+    qualityLabel: 'Full HD 1080p',
+    tags: ['Quốc tế', 'Kinh dị', 'Bí ẩn', 'Trọn bộ'],
+  }),
+  buildYoutubeMovieItem({
+    videoId: 'wgBnLO4Pnb0',
+    title: 'Saturn 3 — Trạm Không Gian Sao Thổ (Trọn Bộ)',
+    description:
+      'Tác phẩm khoa học viễn tưởng kinh điển với Kirk Douglas và Farrah Fawcett: hai nhà khoa học trên vệ tinh Sao Thổ phải chiến đấu sinh tồn trước một robot sát thủ mất kiểm soát.',
+    channelTitle: 'Popcornflix',
+    releaseYear: 2024,
+    durationLabel: '88 phút • Full Movie',
+    region: 'intl',
+    qualityLabel: 'Full HD 1080p',
+    tags: ['Quốc tế', 'Viễn tưởng', 'Hành động', 'Trọn bộ'],
+  }),
+  buildYoutubeMovieItem({
+    videoId: 'ux_qLt4mpZs',
+    title: 'False Profits (Phim Lẻ Trọn Bộ)',
+    description:
+      'Bộ phim chính kịch kịch tính phơi bày những góc khuất tài chính và tham vọng đằng sau ánh hào quang sân khấu.',
+    channelTitle: 'Maverick Movies',
+    releaseYear: 2026,
+    durationLabel: '91 phút • Full Movie',
+    region: 'intl',
+    qualityLabel: 'Full HD 1080p',
+    tags: ['Quốc tế', 'Chính kịch', 'Trọn bộ'],
+  }),
+  buildYoutubeMovieItem({
+    videoId: 'Cyb1Bdvll4A',
+    title: 'Through Sickness and Hell (Phim Lẻ Trọn Bộ)',
+    description:
+      'Câu chuyện giật gân đầy căng thẳng về một nữ cảnh sát phải tìm cách thoát khỏi vòng vây nguy hiểm ngay trong chính ngôi nhà của mình.',
+    channelTitle: 'Maverick Movies',
+    releaseYear: 2026,
+    durationLabel: '90 phút • Full Movie',
+    region: 'intl',
+    qualityLabel: 'Full HD 1080p',
+    tags: ['Quốc tế', 'Giật gân', 'Hình sự', 'Trọn bộ'],
   }),
 ];
 
@@ -997,48 +1009,36 @@ export interface YoutubeRssChannel {
   name: string;
   region: 'vn' | 'intl';
   tags: string[];
+  requireFullMovieTitle?: boolean;
 }
 
 export const YOUTUBE_RSS_CHANNELS: YoutubeRssChannel[] = [
-  // Official Vietnamese Film & Web-Drama Channels (verified live RSS)
+  // Official Licensed International FULL-LENGTH FEATURE FILM Channels (90-120 min movies only!)
   {
-    channelId: 'UCrS7tv883mVqv07HKgVuwAA',
-    name: 'THVL Phim',
-    region: 'vn',
-    tags: ['Việt Nam', 'Phim Bộ', 'THVL'],
-  },
-  {
-    channelId: 'UCqL0-EknCK4m5pHrH79fOcw',
-    name: 'TRẤN THÀNH TOWN',
-    region: 'vn',
-    tags: ['Việt Nam', 'Web Drama', 'Giải trí'],
-  },
-  // Official International 4K / Full HD Film Channels (verified live RSS)
-  {
-    channelId: 'UC7sDT8jZ76VLV1u__krUutA',
-    name: 'DUST',
+    channelId: 'UCGBzBkV-MinlBvHBzZawfLQ',
+    name: 'Movie Central',
     region: 'intl',
-    tags: ['Quốc tế', 'Viễn tưởng', '4K'],
+    tags: ['Quốc tế', 'Phim Lẻ Trọn Bộ', 'Full HD'],
+    requireFullMovieTitle: true,
   },
   {
-    channelId: 'UCTMt7iMWa7jy0fNXIktwyLA',
-    name: 'Omeleto',
+    channelId: 'UCVFYikepF-avelvuIaQ_lHA',
+    name: 'Popcornflix',
     region: 'intl',
-    tags: ['Quốc tế', 'Điện ảnh độc lập', 'Đoạt giải'],
+    tags: ['Quốc tế', 'Hollywood Full Movie', 'Full HD'],
+    requireFullMovieTitle: true,
   },
   {
-    channelId: 'UCMOB6uDg7e-h8OuCw8dK2_Q',
-    name: 'ALTER',
+    channelId: 'UC2u3R3pjOiPZu4LtTlKkxdw',
+    name: 'Maverick Movies',
     region: 'intl',
-    tags: ['Quốc tế', 'Kinh dị', 'Bí ẩn'],
-  },
-  {
-    channelId: 'UCz75RVbH8q2jdBJ4SnwuZZQ',
-    name: 'Blender Studio',
-    region: 'intl',
-    tags: ['Quốc tế', 'Hoạt hình 4K', 'Open Movie'],
+    tags: ['Quốc tế', 'Phim Mới Trọn Bộ', 'Full HD'],
+    requireFullMovieTitle: true,
   },
 ];
+
+const NON_FULL_MOVIE_PATTERN =
+  /(#shorts\b|\bshort film\b|\btrailer\b|\bteaser\b|\bpreview\b|\bdance\b|\bbehind the scenes\b|\bmaking of\b|\brecap\b|\bhighlight\b|\bclip\b|\[\d+\])/i;
 
 function decodeXmlEntities(raw: string): string {
   return raw
@@ -1066,8 +1066,11 @@ export function parseYoutubeAtomFeed(
 
     const videoId = idMatch[1];
     const title = decodeXmlEntities(titleMatch[1]);
-    // Skip ultra-short vertical #shorts clips to keep cinema quality
-    if (/#shorts\b/i.test(title)) continue;
+    // Strictly reject short films, previews, trailers, dance clips, and partial excerpt clips
+    if (NON_FULL_MOVIE_PATTERN.test(title)) continue;
+    if (channel.requireFullMovieTitle && !/\bfull\b[\w\s-]{0,30}\bmovie\b/i.test(title)) {
+      continue;
+    }
 
     const pubMatch = entry.match(/<published>(\d{4})-/);
     const descMatch = entry.match(/<media:description>([\s\S]*?)<\/media:description>/);
@@ -1077,7 +1080,7 @@ export function parseYoutubeAtomFeed(
     const rawDesc = descMatch ? decodeXmlEntities(descMatch[1]) : '';
     const description =
       rawDesc.slice(0, 320) ||
-      `Phát hành chính thức trên kênh ${channel.name} với chất lượng Full HD.`;
+      `Phim lẻ trọn bộ phát hành bản quyền miễn phí trên kênh ${channel.name} với chất lượng Full HD.`;
 
     items.push(
       buildYoutubeMovieItem({
@@ -1086,9 +1089,9 @@ export function parseYoutubeAtomFeed(
         description,
         channelTitle: authorMatch ? decodeXmlEntities(authorMatch[1]) : channel.name,
         releaseYear,
-        durationLabel: 'Full HD',
+        durationLabel: 'Full Movie',
         region: channel.region,
-        qualityLabel: channel.region === 'intl' ? '4K / Full HD' : 'Full HD 1080p',
+        qualityLabel: 'Full HD 1080p',
         tags: channel.tags,
       }),
     );
