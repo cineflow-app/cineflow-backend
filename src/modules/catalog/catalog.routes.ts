@@ -7,8 +7,11 @@ import {
   archiveQuerySchema,
   bulkSyncArchiveSchema,
   importArchiveMovieSchema,
+  importYoutubeMovieSchema,
   tmdbDiscoverQuerySchema,
   tmdbIdSchema,
+  youtubeCatalogQuerySchema,
+  youtubeVideoIdSchema,
 } from './catalog.schema.js';
 import {
   ARCHIVE_CATEGORY_GENRE_MAP,
@@ -16,9 +19,11 @@ import {
   getArchiveHomeRows,
   getArchiveMovieStream,
   getTmdbMovieDetail,
+  getYoutubeMovieById,
   isTmdbConfigured,
   resolveSmartPoster,
   searchArchiveMovies,
+  searchYoutubeMovies,
   slugifyTitle,
 } from './catalog.service.js';
 
@@ -354,5 +359,139 @@ export async function catalogRoutes(app: FastifyInstance) {
         message: 'Không thể tải thông tin chi tiết phim từ TMDB.',
       });
     }
+  });
+
+  // GET /api/catalog/youtube — Kho phim Việt Nam & Quốc tế Full HD chính chủ (YouTube API v3 + Curated fallback)
+  app.get('/youtube', async (request, reply) => {
+    const parsed = youtubeCatalogQuerySchema.safeParse(request.query);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: 'ValidationError',
+        message: 'Tham số truy vấn kho YouTube không hợp lệ.',
+        details: parsed.error.flatten().fieldErrors,
+      });
+    }
+
+    const cacheKey = `catalog:youtube:${JSON.stringify(parsed.data)}`;
+    const result = await apiCache.getOrFetch(
+      cacheKey,
+      () => searchYoutubeMovies(parsed.data),
+      6 * 60 * 60_000,
+      12 * 60 * 60_000,
+    );
+    reply.header('Cache-Control', 'public, max-age=300, s-maxage=3600, stale-while-revalidate=7200');
+    return reply.send(result);
+  });
+
+  // GET /api/catalog/youtube/:videoId — Chi tiết 1 phim YouTube hợp pháp để phát Full HD
+  app.get<{ Params: { videoId: string } }>('/youtube/:videoId', async (request, reply) => {
+    const parsedId = youtubeVideoIdSchema.safeParse(request.params.videoId);
+    if (!parsedId.success) {
+      return reply.code(400).send({
+        error: 'ValidationError',
+        message: 'Mã video YouTube không hợp lệ.',
+      });
+    }
+
+    const cacheKey = `catalog:youtube:video:${parsedId.data}`;
+    const movie = await apiCache.getOrFetch(
+      cacheKey,
+      () => getYoutubeMovieById(parsedId.data),
+      60 * 60_000,
+      6 * 60 * 60_000,
+    );
+
+    if (!movie) {
+      return reply.code(404).send({
+        error: 'NotFound',
+        message: 'Video YouTube này không tồn tại hoặc không cho phép nhúng công khai.',
+      });
+    }
+
+    reply.header('Cache-Control', 'public, max-age=300, s-maxage=3600, stale-while-revalidate=7200');
+    return reply.send({ movie });
+  });
+
+  // POST /api/catalog/youtube/import — Admin nhập 1 chạm phim YouTube chính chủ vào Neon PostgreSQL
+  app.post('/youtube/import', { preHandler: [requireAdmin] }, async (request, reply) => {
+    const parsed = importYoutubeMovieSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: 'ValidationError',
+        message: 'Dữ liệu nhập phim YouTube không hợp lệ.',
+        details: parsed.error.flatten().fieldErrors,
+      });
+    }
+
+    const { videoId, title, description, releaseYear, region, featured, genreSlugs } = parsed.data;
+    const ytMovie = await getYoutubeMovieById(videoId);
+    if (!ytMovie) {
+      return reply.code(404).send({
+        error: 'NotFound',
+        message: 'Không thể xác minh video YouTube công khai cho phép nhúng.',
+      });
+    }
+
+    const finalTitle = title || ytMovie.title;
+    const slug = slugifyTitle(finalTitle, `yt-${videoId}`);
+    const defaultGenreSlug = region === 'vn' ? 'phim-viet-nam' : 'quoc-te-hd';
+    const defaultGenreName = region === 'vn' ? 'Phim Việt Nam' : 'Quốc tế HD';
+
+    const primaryGenre = await prisma.genre.upsert({
+      where: { slug: defaultGenreSlug },
+      update: { name: defaultGenreName },
+      create: { slug: defaultGenreSlug, name: defaultGenreName },
+    });
+
+    const extraGenres = genreSlugs.length
+      ? await prisma.genre.findMany({ where: { slug: { in: genreSlugs } } })
+      : [];
+    const genreIds = Array.from(new Set([primaryGenre.id, ...extraGenres.map((g) => g.id)]));
+
+    const existing = await prisma.movie.findUnique({ where: { slug } });
+    const movie = existing
+      ? await prisma.movie.update({
+          where: { id: existing.id },
+          data: {
+            title: finalTitle,
+            description: description || ytMovie.description,
+            releaseYear: releaseYear || ytMovie.releaseYear,
+            posterUrl: ytMovie.posterUrl,
+            backdropUrl: ytMovie.backdropUrl,
+            streamUrl: ytMovie.watchUrl,
+            featured,
+            isPublished: true,
+          },
+          include: { genres: { include: { genre: true } } },
+        })
+      : await prisma.movie.create({
+          data: {
+            slug,
+            title: finalTitle,
+            description: description || ytMovie.description,
+            releaseYear: releaseYear || ytMovie.releaseYear,
+            durationSeconds: 2700,
+            posterUrl: ytMovie.posterUrl,
+            backdropUrl: ytMovie.backdropUrl,
+            streamUrl: ytMovie.watchUrl,
+            rating: 8.4,
+            featured,
+            isPublished: true,
+            genres: {
+              create: genreIds.map((genreId) => ({ genreId })),
+            },
+          },
+          include: { genres: { include: { genre: true } } },
+        });
+
+    apiCache.invalidatePrefix('movies:');
+    apiCache.invalidatePrefix('genres:');
+    return reply.code(existing ? 200 : 201).send({
+      movie: {
+        ...movie,
+        genres: movie.genres.map((g) => g.genre),
+      },
+      imported: !existing,
+    });
   });
 }

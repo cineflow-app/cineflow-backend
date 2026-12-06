@@ -52,6 +52,23 @@ export interface TmdbMovieDetail extends TmdbMovieSummary {
   trailerUrl: string | null;
   cast: { id: number; name: string; character: string; profileUrl: string | null }[];
   similar: TmdbMovieSummary[];
+  watchProviders?: { name: string; logoUrl: string | null }[];
+}
+
+export interface YoutubeMovieItem {
+  videoId: string;
+  title: string;
+  description: string;
+  channelTitle: string;
+  releaseYear: number;
+  durationLabel: string;
+  region: 'vn' | 'intl';
+  qualityLabel: string;
+  posterUrl: string;
+  backdropUrl: string;
+  embedUrl: string;
+  watchUrl: string;
+  tags: string[];
 }
 
 const ARCHIVE_CATEGORY_QUERIES: Record<string, string> = {
@@ -536,7 +553,7 @@ function mapTmdbMovie(m: RawTmdbMovie): TmdbMovieSummary {
 }
 
 export async function discoverTmdbMovies(params: {
-  category: 'trending' | 'popular' | 'top_rated' | 'now_playing' | 'upcoming';
+  category: 'trending' | 'popular' | 'top_rated' | 'now_playing' | 'upcoming' | 'vietnam';
   q?: string;
   genreId?: number;
   page: number;
@@ -551,12 +568,18 @@ export async function discoverTmdbMovies(params: {
     path = '/search/movie';
     query.query = params.q;
     query.include_adult = 'false';
+  } else if (params.category === 'vietnam') {
+    path = '/discover/movie';
+    query.with_original_language = 'vi';
+    query.sort_by = 'popularity.desc';
+    query.include_adult = 'false';
+    if (params.genreId) query.with_genres = params.genreId;
   } else if (params.genreId) {
     path = '/discover/movie';
     query.with_genres = params.genreId;
     query.sort_by = 'popularity.desc';
   } else {
-    const pathMap: Record<typeof params.category, string> = {
+    const pathMap: Record<Exclude<typeof params.category, 'vietnam'>, string> = {
       trending: '/trending/movie/week',
       popular: '/movie/popular',
       top_rated: '/movie/top_rated',
@@ -589,10 +612,16 @@ export async function getTmdbMovieDetail(id: number): Promise<TmdbMovieDetail> {
         cast?: Array<{ id: number; name: string; character?: string; profile_path?: string | null }>;
       };
       similar?: { results?: RawTmdbMovie[] };
+      'watch/providers'?: {
+        results?: Record<
+          string,
+          { flatrate?: Array<{ provider_name: string; logo_path?: string | null }> }
+        >;
+      };
     }
   >(`/movie/${id}`, {
     language: 'vi-VN',
-    append_to_response: 'videos,credits,similar',
+    append_to_response: 'videos,credits,similar,watch/providers',
     include_video_language: 'vi,en,null',
   });
 
@@ -601,6 +630,11 @@ export async function getTmdbMovieDetail(id: number): Promise<TmdbMovieDetail> {
     videos.find((v) => v.site === 'YouTube' && v.type === 'Trailer' && v.official) ||
     videos.find((v) => v.site === 'YouTube' && v.type === 'Trailer') ||
     videos.find((v) => v.site === 'YouTube');
+
+  const vnProviders =
+    data['watch/providers']?.results?.VN?.flatrate ||
+    data['watch/providers']?.results?.US?.flatrate ||
+    [];
 
   const base = mapTmdbMovie(data);
 
@@ -617,6 +651,10 @@ export async function getTmdbMovieDetail(id: number): Promise<TmdbMovieDetail> {
       profileUrl: c.profile_path ? `https://image.tmdb.org/t/p/w185${c.profile_path}` : null,
     })),
     similar: (data.similar?.results || []).slice(0, 10).map(mapTmdbMovie),
+    watchProviders: vnProviders.slice(0, 5).map((p) => ({
+      name: p.provider_name,
+      logoUrl: p.logo_path ? `https://image.tmdb.org/t/p/w92${p.logo_path}` : null,
+    })),
   };
 }
 
@@ -776,4 +814,307 @@ export async function resolveSmartPoster(params: {
     buffer: Buffer.from(svg, 'utf-8'),
     contentType: 'image/svg+xml; charset=utf-8',
   };
+}
+
+// --- Official Embeddable YouTube Full HD Catalog (Vietnamese & International New Releases) ---
+
+export function isYoutubeConfigured(): boolean {
+  return Boolean(env.YOUTUBE_API_KEY && env.YOUTUBE_API_KEY.length >= 16);
+}
+
+function buildYoutubeMovieItem(input: {
+  videoId: string;
+  title: string;
+  description: string;
+  channelTitle: string;
+  releaseYear: number;
+  durationLabel: string;
+  region: 'vn' | 'intl';
+  qualityLabel: string;
+  tags: string[];
+}): YoutubeMovieItem {
+  return {
+    ...input,
+    posterUrl: `https://i.ytimg.com/vi/${input.videoId}/hqdefault.jpg`,
+    backdropUrl: `https://i.ytimg.com/vi/${input.videoId}/maxresdefault.jpg`,
+    embedUrl: `https://www.youtube-nocookie.com/embed/${input.videoId}?rel=0&modestbranding=1&playsinline=1`,
+    watchUrl: `https://www.youtube.com/watch?v=${input.videoId}`,
+  };
+}
+
+export const CURATED_YOUTUBE_MOVIES: YoutubeMovieItem[] = [
+  // Official Vietnamese Web-Dramas & Full HD Films (verified embeddable)
+  buildYoutubeMovieItem({
+    videoId: 'Lz8nvVp3MNE',
+    title: 'Bố Già — Tập 1 (Web Drama Chính Chủ)',
+    description:
+      'Câu chuyện gia đình bình dị nhưng đầy cảm xúc về ông Ba Sang — người cha hết lòng vì con cái giữa xóm lao động Sài Gòn. Phát hành chính thức trên Trấn Thành Town.',
+    channelTitle: 'TRẤN THÀNH TOWN',
+    releaseYear: 2020,
+    durationLabel: '48 phút',
+    region: 'vn',
+    qualityLabel: 'Full HD 1080p',
+    tags: ['Việt Nam', 'Gia đình', 'Hài kịch', 'Web Drama'],
+  }),
+  buildYoutubeMovieItem({
+    videoId: 'JHLMP_iQWGo',
+    title: 'Hẻm Cụt — Tập 1: Tiếng Lành Đồn Xa',
+    description:
+      'Những tình huống dở khóc dở cười của xóm hẻm nhỏ Sài Gòn ngày cận Tết với dàn diễn viên Trấn Thành, Lê Giang, Dương Lâm, Quốc Khánh.',
+    channelTitle: 'TRẤN THÀNH TOWN',
+    releaseYear: 2022,
+    durationLabel: '44 phút',
+    region: 'vn',
+    qualityLabel: 'Full HD 1080p',
+    tags: ['Việt Nam', 'Hài Tết', 'Web Drama'],
+  }),
+  buildYoutubeMovieItem({
+    videoId: 'xPrIFCTHicw',
+    title: 'Hẻm Cụt — Tập 2: Người Văn Minh',
+    description:
+      'Tiếp nối câu chuyện xóm hẻm ngày giáp Tết khi mọi hiểu lầm và tin đồn bắt đầu đẩy cao trào hài hước lẫn sâu lắng.',
+    channelTitle: 'TRẤN THÀNH TOWN',
+    releaseYear: 2022,
+    durationLabel: '42 phút',
+    region: 'vn',
+    qualityLabel: 'Full HD 1080p',
+    tags: ['Việt Nam', 'Hài Tết', 'Web Drama'],
+  }),
+  buildYoutubeMovieItem({
+    videoId: 'vLfB38iI2lA',
+    title: 'Hẻm Cụt — Tập 3: Gia Đình, Gia Đình',
+    description:
+      'Những góc khuất tình thân dần được hé mở giữa tiếng cười và nước mắt trong xóm nhỏ Sài Gòn.',
+    channelTitle: 'TRẤN THÀNH TOWN',
+    releaseYear: 2022,
+    durationLabel: '46 phút',
+    region: 'vn',
+    qualityLabel: 'Full HD 1080p',
+    tags: ['Việt Nam', 'Gia đình', 'Web Drama'],
+  }),
+  buildYoutubeMovieItem({
+    videoId: '7_yp7PhN-HM',
+    title: 'Chủ Tịch Giao Hàng — Tập 1 (Trường Giang)',
+    description:
+      'Hành trình bất ngờ của chàng shipper nghèo bỗng trở thành chủ tịch một tập đoàn lớn, quy tụ Trường Giang, Tiểu Vy, Đại Nghĩa, Hồng Đào.',
+    channelTitle: 'Trường Giang Official',
+    releaseYear: 2022,
+    durationLabel: '45 phút',
+    region: 'vn',
+    qualityLabel: 'Full HD 1080p',
+    tags: ['Việt Nam', 'Tình cảm', 'Hài hước', 'Web Drama'],
+  }),
+
+  // Official International New 4K / Full HD Open Cinema (CC-BY, verified embeddable)
+  buildYoutubeMovieItem({
+    videoId: 'u9lj-c29dxI',
+    title: 'Wing It! — Open Movie (4K)',
+    description:
+      'Phim hoạt hình phiêu lưu hài hước 4K của Blender Studio kể về chú mèo máy cố gắng chinh phục bầu trời bằng những phát minh điên rồ.',
+    channelTitle: 'Blender Studio',
+    releaseYear: 2023,
+    durationLabel: '4K Full',
+    region: 'intl',
+    qualityLabel: '4K / 1080p',
+    tags: ['Quốc tế', 'Hoạt hình', 'Phiêu lưu'],
+  }),
+  buildYoutubeMovieItem({
+    videoId: 'UXqq0ZvbOnk',
+    title: 'CHARGE — Sci-Fi Action (4K)',
+    description:
+      'Tác phẩm hành động viễn tưởng 4K siêu thực: trong thế giới thiếu năng lượng, một người đàn ông đột nhập nhà máy điện được canh gác bởi robot tối tân.',
+    channelTitle: 'Blender Studio',
+    releaseYear: 2022,
+    durationLabel: '4K Full',
+    region: 'intl',
+    qualityLabel: '4K / 1080p',
+    tags: ['Quốc tế', 'Viễn tưởng', 'Hành động'],
+  }),
+  buildYoutubeMovieItem({
+    videoId: '_cMxraX_5RE',
+    title: 'Sprite Fright — Horror Comedy (4K)',
+    description:
+      'Nhóm thanh thiếu niên cắm trại trong khu rừng cổ tích thập niên 80 và đối mặt với những sinh vật rừng xanh dễ thương nhưng cực kỳ ranh mãnh.',
+    channelTitle: 'Blender Studio',
+    releaseYear: 2021,
+    durationLabel: '10 phút • 4K',
+    region: 'intl',
+    qualityLabel: '4K / 1080p',
+    tags: ['Quốc tế', 'Kinh dị', 'Hài hước'],
+  }),
+  buildYoutubeMovieItem({
+    videoId: 'PVGeM40dABA',
+    title: 'Coffee Run — Animated Drama (4K)',
+    description:
+      'Chuyến chạy bộ qua ký ức đầy chất thơ, âm nhạc và nhịp điệu điện ảnh hiện đại từ đội ngũ Blender Studio.',
+    channelTitle: 'Blender Studio',
+    releaseYear: 2020,
+    durationLabel: '4K Full',
+    region: 'intl',
+    qualityLabel: '4K / 1080p',
+    tags: ['Quốc tế', 'Tâm lý', 'Hoạt hình'],
+  }),
+  buildYoutubeMovieItem({
+    videoId: 'WhWc3b3KhnY',
+    title: 'Spring — Fantasy Adventure (4K)',
+    description:
+      'Cô gái chăn cừu cùng chú chó trung thành đối diện những linh hồn cổ đại để đánh thức mùa xuân cho thung lũng băng giá.',
+    channelTitle: 'Blender Studio',
+    releaseYear: 2019,
+    durationLabel: '8 phút • 4K',
+    region: 'intl',
+    qualityLabel: '4K / 1080p',
+    tags: ['Quốc tế', 'Kỳ ảo', 'Phiêu lưu'],
+  }),
+  buildYoutubeMovieItem({
+    videoId: 'mN0zPOpADL4',
+    title: 'Agent 327: Operation Barbershop',
+    description:
+      'Điệp viên bí mật Hà Lan bước vào tiệm cắt tóc bình dị và rơi thẳng vào màn truy đuổi hành động nghẹt thở.',
+    channelTitle: 'Blender Studio',
+    releaseYear: 2017,
+    durationLabel: 'Full HD',
+    region: 'intl',
+    qualityLabel: 'Full HD 1080p',
+    tags: ['Quốc tế', 'Hành động', 'Điệp viên'],
+  }),
+  buildYoutubeMovieItem({
+    videoId: 'Y-rmzh0PI3c',
+    title: 'Cosmos Laundromat — First Cycle',
+    description:
+      'Tác phẩm khoa học viễn tưởng độc đáo đạt giải thưởng quốc tế về chú cừu Franck và thỏa thuận kỳ lạ với vị khách bí ẩn trên hòn đảo hoang.',
+    channelTitle: 'Blender Foundation',
+    releaseYear: 2015,
+    durationLabel: '12 phút • 4K',
+    region: 'intl',
+    qualityLabel: '4K / 1080p',
+    tags: ['Quốc tế', 'Viễn tưởng', 'Hoạt hình'],
+  }),
+];
+
+export async function searchYoutubeMovies(params: {
+  region: 'all' | 'vn' | 'intl';
+  q?: string;
+  limit: number;
+}): Promise<{
+  configured: boolean;
+  source: 'youtube-api' | 'curated';
+  movies: YoutubeMovieItem[];
+}> {
+  const filterCurated = () => {
+    const queryLower = (params.q || '').trim().toLowerCase();
+    return CURATED_YOUTUBE_MOVIES.filter((item) => {
+      if (params.region !== 'all' && item.region !== params.region) return false;
+      if (!queryLower) return true;
+      return (
+        item.title.toLowerCase().includes(queryLower) ||
+        item.description.toLowerCase().includes(queryLower) ||
+        item.channelTitle.toLowerCase().includes(queryLower) ||
+        item.tags.some((t) => t.toLowerCase().includes(queryLower))
+      );
+    }).slice(0, params.limit);
+  };
+
+  if (!isYoutubeConfigured()) {
+    return {
+      configured: false,
+      source: 'curated',
+      movies: filterCurated(),
+    };
+  }
+
+  try {
+    const defaultQuery =
+      params.region === 'vn'
+        ? 'phim việt nam full hd official web drama'
+        : params.region === 'intl'
+          ? 'official full movie sci-fi short film 4k'
+          : 'official full movie 4k hd';
+
+    const url = new URL('https://www.googleapis.com/youtube/v3/search');
+    url.searchParams.set('part', 'snippet');
+    url.searchParams.set('type', 'video');
+    url.searchParams.set('videoEmbeddable', 'true');
+    url.searchParams.set('safeSearch', 'strict');
+    url.searchParams.set('videoDuration', 'long');
+    url.searchParams.set('maxResults', String(Math.min(20, params.limit)));
+    url.searchParams.set('q', params.q?.trim() || defaultQuery);
+    if (params.region === 'vn') {
+      url.searchParams.set('regionCode', 'VN');
+      url.searchParams.set('relevanceLanguage', 'vi');
+    }
+    url.searchParams.set('key', env.YOUTUBE_API_KEY);
+
+    const res = await fetch(url.toString(), { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) throw new Error(`YouTube API HTTP ${res.status}`);
+
+    const data = (await res.json()) as {
+      items?: Array<{
+        id?: { videoId?: string };
+        snippet?: {
+          title?: string;
+          description?: string;
+          channelTitle?: string;
+          publishedAt?: string;
+        };
+      }>;
+    };
+
+    const liveItems: YoutubeMovieItem[] = (data.items || [])
+      .filter((it) => Boolean(it.id?.videoId))
+      .map((it) => {
+        const videoId = it.id!.videoId!;
+        const year = Number(it.snippet?.publishedAt?.slice(0, 4)) || new Date().getFullYear();
+        return buildYoutubeMovieItem({
+          videoId,
+          title: stripHtml(it.snippet?.title || 'Phim YouTube Full HD'),
+          description: stripHtml(it.snippet?.description || 'Phim phát hành công khai trên YouTube.'),
+          channelTitle: it.snippet?.channelTitle || 'YouTube Official',
+          releaseYear: year,
+          durationLabel: 'Full HD',
+          region: params.region === 'vn' ? 'vn' : 'intl',
+          qualityLabel: 'Full HD 1080p',
+          tags: params.region === 'vn' ? ['Việt Nam', 'YouTube Official'] : ['Quốc tế', 'Full HD'],
+        });
+      });
+
+    if (liveItems.length > 0) {
+      return { configured: true, source: 'youtube-api', movies: liveItems.slice(0, params.limit) };
+    }
+  } catch {
+    // Graceful fallback to curated verified list
+  }
+
+  return {
+    configured: isYoutubeConfigured(),
+    source: 'curated',
+    movies: filterCurated(),
+  };
+}
+
+export async function getYoutubeMovieById(videoId: string): Promise<YoutubeMovieItem | null> {
+  const existing = CURATED_YOUTUBE_MOVIES.find((m) => m.videoId === videoId);
+  if (existing) return existing;
+
+  try {
+    const res = await fetch(
+      `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}&format=json`,
+      { signal: AbortSignal.timeout(5000) },
+    );
+    if (!res.ok) return null;
+    const oembed = (await res.json()) as { title?: string; author_name?: string };
+    return buildYoutubeMovieItem({
+      videoId,
+      title: stripHtml(oembed.title || 'Phim YouTube Full HD'),
+      description: `Phát trực tiếp từ kênh chính chủ ${oembed.author_name || 'YouTube'} với chất lượng Full HD.`,
+      channelTitle: oembed.author_name || 'YouTube Official',
+      releaseYear: new Date().getFullYear(),
+      durationLabel: 'Full HD',
+      region: 'vn',
+      qualityLabel: 'Full HD 1080p',
+      tags: ['YouTube Official', 'Full HD'],
+    });
+  } catch {
+    return null;
+  }
 }

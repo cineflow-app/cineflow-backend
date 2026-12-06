@@ -3,6 +3,8 @@ import {
   archiveIdentifierSchema,
   archiveQuerySchema,
   tmdbDiscoverQuerySchema,
+  youtubeCatalogQuerySchema,
+  youtubeVideoIdSchema,
 } from '../src/modules/catalog/catalog.schema.js';
 
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgresql://test:test@localhost:5432/test';
@@ -29,6 +31,15 @@ describe('Catalog schema validation', () => {
     const t = tmdbDiscoverQuerySchema.parse({});
     expect(t.category).toBe('trending');
     expect(t.page).toBe(1);
+
+    const tVn = tmdbDiscoverQuerySchema.parse({ category: 'vietnam' });
+    expect(tVn.category).toBe('vietnam');
+
+    const y = youtubeCatalogQuerySchema.parse({});
+    expect(y.region).toBe('all');
+    expect(y.limit).toBe(12);
+    expect(youtubeVideoIdSchema.safeParse('Lz8nvVp3MNE').success).toBe(true);
+    expect(youtubeVideoIdSchema.safeParse('bad/id').success).toBe(false);
   });
 });
 
@@ -68,5 +79,15 @@ describe('Catalog helper utilities', () => {
     expect(service.slugifyTitle('Night of the Living Dead!', 'fallback-id')).toBe(
       'night-of-the-living-dead',
     );
+  });
+
+  it('returns curated Vietnamese and International YouTube Full HD movies when API key is not set', async () => {
+    const vn = await service.searchYoutubeMovies({ region: 'vn', limit: 10 });
+    expect(vn.movies.length).toBeGreaterThanOrEqual(4);
+    expect(vn.movies.every((m) => m.region === 'vn')).toBe(true);
+
+    const intl = await service.searchYoutubeMovies({ region: 'intl', limit: 10 });
+    expect(intl.movies.length).toBeGreaterThanOrEqual(5);
+    expect(intl.movies.every((m) => m.region === 'intl')).toBe(true);
   });
 });
