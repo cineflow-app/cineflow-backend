@@ -434,8 +434,10 @@ export async function catalogRoutes(app: FastifyInstance) {
 
     const finalTitle = title || ytMovie.title;
     const slug = slugifyTitle(finalTitle, `yt-${videoId}`);
-    const defaultGenreSlug = region === 'vn' ? 'phim-viet-nam' : 'quoc-te-hd';
-    const defaultGenreName = region === 'vn' ? 'Phim Việt Nam' : 'Quốc tế HD';
+    const defaultGenreSlug =
+      region === 'vn' ? 'phim-viet-nam' : region === 'anime' ? 'anime' : 'quoc-te-hd';
+    const defaultGenreName =
+      region === 'vn' ? 'Phim Việt Nam' : region === 'anime' ? 'Anime' : 'Quốc tế HD';
 
     const primaryGenre = await prisma.genre.upsert({
       where: { slug: defaultGenreSlug },

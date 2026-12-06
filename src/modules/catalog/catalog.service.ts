@@ -62,7 +62,7 @@ export interface YoutubeMovieItem {
   channelTitle: string;
   releaseYear: number;
   durationLabel: string;
-  region: 'vn' | 'intl';
+  region: 'vn' | 'intl' | 'anime';
   qualityLabel: string;
   posterUrl: string;
   backdropUrl: string;
@@ -829,7 +829,7 @@ function buildYoutubeMovieItem(input: {
   channelTitle: string;
   releaseYear: number;
   durationLabel: string;
-  region: 'vn' | 'intl';
+  region: 'vn' | 'intl' | 'anime';
   qualityLabel: string;
   tags: string[];
 }): YoutubeMovieItem {
@@ -1007,12 +1007,35 @@ export const CURATED_YOUTUBE_MOVIES: YoutubeMovieItem[] = [
 export interface YoutubeRssChannel {
   channelId: string;
   name: string;
-  region: 'vn' | 'intl';
+  region: 'vn' | 'intl' | 'anime';
   tags: string[];
   requireFullMovieTitle?: boolean;
+  requireFullAnimeEpisode?: boolean;
 }
 
 export const YOUTUBE_RSS_CHANNELS: YoutubeRssChannel[] = [
+  // Official Licensed Anime Vietnam & Asia Channels (Full HD Vietsub / Engsub Episodes!)
+  {
+    channelId: 'UC7HSkveUtUDfvHoqzAk4Qmg',
+    name: 'Ani-One Vietnam',
+    region: 'anime',
+    tags: ['Anime', 'Vietsub', 'Full HD'],
+    requireFullAnimeEpisode: true,
+  },
+  {
+    channelId: 'UCott96qGP5ADmsB_yNQMvDA',
+    name: 'Muse Việt Nam',
+    region: 'anime',
+    tags: ['Anime', 'Vietsub', 'Full HD'],
+    requireFullAnimeEpisode: true,
+  },
+  {
+    channelId: 'UCGbshtvS9t-8CW11W7TooQg',
+    name: 'Muse Asia',
+    region: 'anime',
+    tags: ['Anime', 'Full HD', 'Chính chủ'],
+    requireFullAnimeEpisode: true,
+  },
   // Official Licensed International FULL-LENGTH FEATURE FILM Channels (85-120 min movies only!)
   {
     channelId: 'UCVFYikepF-avelvuIaQ_lHA',
@@ -1052,7 +1075,7 @@ export const YOUTUBE_RSS_CHANNELS: YoutubeRssChannel[] = [
 ];
 
 const NON_FULL_MOVIE_PATTERN =
-  /(#shorts\b|\bshort film\b|\btrailer\b|\bteaser\b|\bpreview\b|\bdance\b|\bbehind the scenes\b|\bmaking of\b|\brecap\b|\bhighlight\b|\bclip\b|\[\d+\])/i;
+  /(#shorts\b|\bshort film\b|\btrailer\b|\bteaser\b|\bpreview\b|\bpv\b|\bdance\b|\bbehind the scenes\b|\bmaking of\b|\brecap\b|\bhighlight\b|khoảnh khắc nổi bật|\bclip\b|\bopening\b|\bending\b|\bon live\b|\[\d+\])/i;
 
 function decodeXmlEntities(raw: string): string {
   return raw
@@ -1080,9 +1103,15 @@ export function parseYoutubeAtomFeed(
 
     const videoId = idMatch[1];
     const title = decodeXmlEntities(titleMatch[1]);
-    // Strictly reject short films, previews, trailers, dance clips, and partial excerpt clips
+    // Strictly reject short films, previews, trailers, PVs, highlights, dance clips, and partial excerpt clips
     if (NON_FULL_MOVIE_PATTERN.test(title)) continue;
     if (channel.requireFullMovieTitle && !/\bfull\b[\w\s-]{0,30}\bmovie\b/i.test(title)) {
+      continue;
+    }
+    if (
+      channel.requireFullAnimeEpisode &&
+      !/(tập\s*\d+|\bepisode\s*\d+|\bep\.?\s*\d+|trọn bộ|\bfull\s*movie\b)/i.test(title)
+    ) {
       continue;
     }
 
@@ -1094,7 +1123,9 @@ export function parseYoutubeAtomFeed(
     const rawDesc = descMatch ? decodeXmlEntities(descMatch[1]) : '';
     const description =
       rawDesc.slice(0, 320) ||
-      `Phim lẻ trọn bộ phát hành bản quyền miễn phí trên kênh ${channel.name} với chất lượng Full HD.`;
+      (channel.region === 'anime'
+        ? `Anime bản quyền phát sóng chính thức trên kênh ${channel.name} với chất lượng Full HD 1080p.`
+        : `Phim lẻ trọn bộ phát hành bản quyền miễn phí trên kênh ${channel.name} với chất lượng Full HD.`);
 
     items.push(
       buildYoutubeMovieItem({
@@ -1103,9 +1134,9 @@ export function parseYoutubeAtomFeed(
         description,
         channelTitle: authorMatch ? decodeXmlEntities(authorMatch[1]) : channel.name,
         releaseYear,
-        durationLabel: 'Full Movie',
+        durationLabel: channel.region === 'anime' ? 'Tập Full • HD' : 'Full Movie',
         region: channel.region,
-        qualityLabel: 'Full HD 1080p',
+        qualityLabel: channel.region === 'anime' ? 'Anime Full HD' : 'Full HD 1080p',
         tags: channel.tags,
       }),
     );
@@ -1114,7 +1145,9 @@ export function parseYoutubeAtomFeed(
   return items;
 }
 
-async function fetchYoutubeRssMovies(region: 'all' | 'vn' | 'intl'): Promise<YoutubeMovieItem[]> {
+async function fetchYoutubeRssMovies(
+  region: 'all' | 'vn' | 'intl' | 'anime',
+): Promise<YoutubeMovieItem[]> {
   const targetChannels = YOUTUBE_RSS_CHANNELS.filter(
     (c) => region === 'all' || c.region === region,
   );
@@ -1157,7 +1190,7 @@ async function fetchYoutubeRssMovies(region: 'all' | 'vn' | 'intl'): Promise<You
 }
 
 export async function searchYoutubeMovies(params: {
-  region: 'all' | 'vn' | 'intl';
+  region: 'all' | 'vn' | 'intl' | 'anime';
   q?: string;
   limit: number;
 }): Promise<{
@@ -1229,7 +1262,8 @@ export async function searchYoutubeMovies(params: {
             channelTitle: it.snippet?.channelTitle || 'YouTube Official',
             releaseYear: year,
             durationLabel: 'Full HD',
-            region: params.region === 'vn' ? 'vn' : 'intl',
+            region:
+            params.region === 'vn' ? 'vn' : params.region === 'anime' ? 'anime' : 'intl',
             qualityLabel: 'Full HD 1080p',
             tags: params.region === 'vn' ? ['Việt Nam', 'YouTube Official'] : ['Quốc tế', 'Full HD'],
           });

@@ -41,9 +41,9 @@ export const tmdbDiscoverQuerySchema = z.object({
 export const tmdbIdSchema = z.coerce.number().int().positive();
 
 export const youtubeCatalogQuerySchema = z.object({
-  region: z.enum(['all', 'vn', 'intl']).default('all'),
+  region: z.enum(['all', 'vn', 'intl', 'anime']).default('all'),
   q: z.string().trim().max(120).optional(),
-  limit: z.coerce.number().int().min(1).max(24).default(12),
+  limit: z.coerce.number().int().min(1).max(36).default(12),
 });
 
 export const youtubeVideoIdSchema = z
@@ -56,7 +56,7 @@ export const importYoutubeMovieSchema = z.object({
   title: z.string().trim().min(1).max(180).optional(),
   description: z.string().trim().max(2000).optional(),
   releaseYear: z.coerce.number().int().min(1900).max(2100).optional(),
-  region: z.enum(['vn', 'intl']).default('vn'),
+  region: z.enum(['vn', 'intl', 'anime']).default('vn'),
   featured: z.boolean().default(false),
   genreSlugs: z.array(z.string().trim().min(1)).default([]),
 });
