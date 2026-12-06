@@ -101,9 +101,13 @@ export async function moviesRoutes(app: FastifyInstance) {
     const orderByMap: Record<typeof sort, Prisma.MovieOrderByWithRelationInput[]> = {
       featured: [{ featured: 'desc' }, { rating: 'desc' }, { createdAt: 'desc' }],
       rating: [{ rating: 'desc' }, { releaseYear: 'desc' }],
+      rating_asc: [{ rating: 'asc' }, { releaseYear: 'desc' }],
       newest: [{ releaseYear: 'desc' }, { createdAt: 'desc' }],
       oldest: [{ releaseYear: 'asc' }, { rating: 'desc' }],
+      duration_desc: [{ durationSeconds: 'desc' }, { rating: 'desc' }],
+      duration_asc: [{ durationSeconds: 'asc' }, { rating: 'desc' }],
       title: [{ title: 'asc' }],
+      title_desc: [{ title: 'desc' }],
     };
 
     const payload = await apiCache.getOrFetch(
