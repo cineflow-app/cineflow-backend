@@ -5,6 +5,7 @@ import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import { env, isProd } from './config/env.js';
 import { prisma } from './config/prisma.js';
+import { apiCache } from './utils/cache.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { moviesRoutes } from './modules/movies/movies.routes.js';
 import { historyRoutes } from './modules/history/history.routes.js';
@@ -73,8 +74,9 @@ export async function buildApp() {
       await prisma.$queryRaw`SELECT 1`;
       return reply.send({
         status: 'ok',
-        version: '2.0.0',
+        version: '2.1.0',
         runtime: process.env.VERCEL ? 'vercel-serverless' : 'node',
+        cacheBackend: apiCache.backendName,
         database: 'connected',
         timestamp: new Date().toISOString(),
       });

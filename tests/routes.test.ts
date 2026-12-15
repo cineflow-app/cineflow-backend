@@ -151,5 +151,20 @@ describe('HTTP security, RBAC & route guards', () => {
     });
     expect(res.statusCode).toBe(400);
     expect(res.json().error).toBe('ValidationError');
+
+    const epUnauth = await app.inject({
+      method: 'PUT',
+      url: '/api/history/episodes/ep_1',
+      payload: { progressSeconds: 30, durationSeconds: 1200 },
+    });
+    expect(epUnauth.statusCode).toBe(401);
+
+    const epInvalid = await app.inject({
+      method: 'PUT',
+      url: '/api/history/episodes/ep_1',
+      headers: { authorization: `Bearer ${userToken}` },
+      payload: { progressSeconds: -5, durationSeconds: 0 },
+    });
+    expect(epInvalid.statusCode).toBe(400);
   });
 });

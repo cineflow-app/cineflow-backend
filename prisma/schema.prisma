@@ -22,10 +22,11 @@ model User {
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 
-  refreshTokens RefreshToken[]
-  watchHistory  WatchHistory[]
-  watchlist     Watchlist[]
-  reviews       Review[]
+  refreshTokens   RefreshToken[]
+  watchHistory    WatchHistory[]
+  episodeProgress EpisodeProgress[]
+  watchlist       Watchlist[]
+  reviews         Review[]
 
   @@map("users")
 }
@@ -51,6 +52,7 @@ model Movie {
   slug            String         @unique
   title           String
   description     String
+  searchText      String         @default("")
   releaseYear     Int
   durationSeconds Int
   posterUrl       String
@@ -64,14 +66,16 @@ model Movie {
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
 
-  genres       MovieGenre[]
-  watchHistory WatchHistory[]
-  watchlist    Watchlist[]
-  episodes     Episode[]
-  reviews      Review[]
+  genres          MovieGenre[]
+  watchHistory    WatchHistory[]
+  episodeProgress EpisodeProgress[]
+  watchlist       Watchlist[]
+  episodes        Episode[]
+  reviews         Review[]
 
   @@index([releaseYear])
   @@index([featured])
+  @@index([searchText])
   @@map("movies")
 }
 
@@ -88,11 +92,31 @@ model Episode {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  movie    Movie             @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  progress EpisodeProgress[]
 
   @@unique([movieId, seasonNumber, episodeNumber])
   @@index([movieId, seasonNumber, episodeNumber])
   @@map("episodes")
+}
+
+model EpisodeProgress {
+  id              String   @id @default(cuid())
+  userId          String
+  movieId         String
+  episodeId       String
+  progressSeconds Int      @default(0)
+  durationSeconds Int      @default(0)
+  completed       Boolean  @default(false)
+  lastWatchedAt   DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie   Movie   @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  episode Episode @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, episodeId])
+  @@index([userId, movieId, lastWatchedAt(sort: Desc)])
+  @@map("episode_progress")
 }
 
 model Review {

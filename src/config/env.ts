@@ -17,6 +17,8 @@ const envSchema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().trim().optional().default(''),
   GITHUB_CLIENT_ID: z.string().trim().optional().default(''),
   GITHUB_CLIENT_SECRET: z.string().trim().optional().default(''),
+  UPSTASH_REDIS_REST_URL: z.string().trim().optional().default(''),
+  UPSTASH_REDIS_REST_TOKEN: z.string().trim().optional().default(''),
 });
 
 const parsed = envSchema.safeParse(process.env);

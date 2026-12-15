@@ -3,6 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '../../config/prisma.js';
 import { optionalAuth, requireAdmin } from '../../middlewares/auth.js';
 import { apiCache } from '../../utils/cache.js';
+import { buildMovieSearchText, normalizeVietnamese } from '../../utils/text.js';
 import {
   createEpisodeSchema,
   createMovieSchema,
@@ -75,9 +76,11 @@ export async function moviesRoutes(app: FastifyInstance) {
     const where: Prisma.MovieWhereInput = { isPublished: true };
 
     if (q) {
+      const normalizedQ = normalizeVietnamese(q);
       where.OR = [
         { title: { contains: q, mode: 'insensitive' } },
         { description: { contains: q, mode: 'insensitive' } },
+        ...(normalizedQ ? [{ searchText: { contains: normalizedQ } }] : []),
       ];
     }
     if (genre) {
@@ -162,10 +165,15 @@ export async function moviesRoutes(app: FastifyInstance) {
       }
 
       let watchProgress: { progressSeconds: number; durationSeconds: number; completed: boolean } | null = null;
+      let episodeProgress: Record<
+        string,
+        { progressSeconds: number; durationSeconds: number; completed: boolean; lastWatchedAt: Date }
+      > = {};
+      let lastWatchedEpisodeId: string | null = null;
       let inWatchlist = false;
 
       if (request.authUser) {
-        const [history, wl] = await Promise.all([
+        const [history, wl, epRows] = await Promise.all([
           prisma.watchHistory.findUnique({
             where: { userId_movieId: { userId: request.authUser.sub, movieId: movie.id } },
             select: { progressSeconds: true, durationSeconds: true, completed: true },
@@ -174,15 +182,44 @@ export async function moviesRoutes(app: FastifyInstance) {
             where: { userId_movieId: { userId: request.authUser.sub, movieId: movie.id } },
             select: { id: true },
           }),
+          movie.episodes.length > 0
+            ? prisma.episodeProgress.findMany({
+                where: { userId: request.authUser.sub, movieId: movie.id },
+                orderBy: { lastWatchedAt: 'desc' },
+                select: {
+                  episodeId: true,
+                  progressSeconds: true,
+                  durationSeconds: true,
+                  completed: true,
+                  lastWatchedAt: true,
+                },
+              })
+            : Promise.resolve([]),
         ]);
         watchProgress = history;
         inWatchlist = Boolean(wl);
+        if (epRows.length > 0) {
+          lastWatchedEpisodeId = epRows[0].episodeId;
+          episodeProgress = Object.fromEntries(
+            epRows.map((row) => [
+              row.episodeId,
+              {
+                progressSeconds: row.progressSeconds,
+                durationSeconds: row.durationSeconds,
+                completed: row.completed,
+                lastWatchedAt: row.lastWatchedAt,
+              },
+            ]),
+          );
+        }
       }
 
       return reply.send({
         movie: serializeMovie(movie),
         episodes: movie.episodes,
         watchProgress,
+        episodeProgress,
+        lastWatchedEpisodeId,
         inWatchlist,
       });
     },
@@ -212,6 +249,11 @@ export async function moviesRoutes(app: FastifyInstance) {
     const created = await prisma.movie.create({
       data: {
         ...data,
+        searchText: buildMovieSearchText(
+          data.title,
+          data.description,
+          genres.map((g) => g.name),
+        ),
         trailerUrl: trailerUrl || null,
         genres: {
           create: genres.map((g) => ({ genreId: g.id })),
@@ -257,10 +299,22 @@ export async function moviesRoutes(app: FastifyInstance) {
           }
         }
 
+        const nextTitle = rest.title ?? existing.title;
+        const nextDesc = rest.description ?? existing.description;
+        const activeGenres = await tx.movieGenre.findMany({
+          where: { movieId: id },
+          include: { genre: { select: { name: true } } },
+        });
+
         return tx.movie.update({
           where: { id },
           data: {
             ...rest,
+            searchText: buildMovieSearchText(
+              nextTitle,
+              nextDesc,
+              activeGenres.map((g) => g.genre.name),
+            ),
             ...(trailerUrl !== undefined ? { trailerUrl: trailerUrl || null } : {}),
           },
           include: { genres: { include: { genre: true } } },

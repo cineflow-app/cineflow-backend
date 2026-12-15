@@ -42,6 +42,75 @@ export async function historyRoutes(app: FastifyInstance) {
     });
   });
 
+  // PUT /api/history/episodes/:episodeId — Đồng bộ tiến độ từng tập lên PostgreSQL
+  app.put<{ Params: { episodeId: string } }>('/episodes/:episodeId', async (request, reply) => {
+    const parsed = updateHistorySchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: 'ValidationError',
+        message: 'Tiến độ tập phim không hợp lệ.',
+        details: parsed.error.flatten().fieldErrors,
+      });
+    }
+
+    const userId = request.authUser!.sub;
+    const { episodeId } = request.params;
+    const { progressSeconds, durationSeconds } = parsed.data;
+
+    const episode = await prisma.episode.findUnique({
+      where: { id: episodeId },
+      select: { id: true, movieId: true },
+    });
+    if (!episode) {
+      return reply.code(404).send({ error: 'NotFound', message: 'Tập phim không tồn tại.' });
+    }
+
+    const clampedProgress = Math.min(progressSeconds, durationSeconds);
+    const completed = durationSeconds > 0 && clampedProgress / durationSeconds >= 0.9;
+    const now = new Date();
+
+    const [episodeRecord] = await prisma.$transaction([
+      prisma.episodeProgress.upsert({
+        where: { userId_episodeId: { userId, episodeId } },
+        update: {
+          progressSeconds: clampedProgress,
+          durationSeconds,
+          completed,
+          lastWatchedAt: now,
+        },
+        create: {
+          userId,
+          movieId: episode.movieId,
+          episodeId,
+          progressSeconds: clampedProgress,
+          durationSeconds,
+          completed,
+          lastWatchedAt: now,
+        },
+      }),
+      // Đồng thời cập nhật watch_history của phim cha để hiện trong mục "Tiếp tục xem"
+      prisma.watchHistory.upsert({
+        where: { userId_movieId: { userId, movieId: episode.movieId } },
+        update: {
+          progressSeconds: clampedProgress,
+          durationSeconds,
+          completed,
+          lastWatchedAt: now,
+        },
+        create: {
+          userId,
+          movieId: episode.movieId,
+          progressSeconds: clampedProgress,
+          durationSeconds,
+          completed,
+          lastWatchedAt: now,
+        },
+      }),
+    ]);
+
+    return reply.send({ episodeProgress: episodeRecord });
+  });
+
   // PUT /api/history/:movieId
   app.put<{ Params: { movieId: string } }>('/:movieId', async (request, reply) => {
     const parsed = updateHistorySchema.safeParse(request.body);
