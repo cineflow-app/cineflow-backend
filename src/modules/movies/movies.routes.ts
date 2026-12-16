@@ -37,6 +37,78 @@ function serializeMovie(
 }
 
 export async function moviesRoutes(app: FastifyInstance) {
+  // GET /api/movies/trending — Top 10 xu hướng theo lượt xem 7 ngày + viewCount + rating
+  app.get<{ Querystring: { limit?: string } }>('/trending', async (request, reply) => {
+    const rawLimit = Number(request.query.limit ?? 10);
+    const limit = Number.isFinite(rawLimit) ? Math.min(20, Math.max(1, Math.floor(rawLimit))) : 10;
+    const cacheKey = `movies:trending:${limit}`;
+
+    const payload = await apiCache.getOrFetch(
+      cacheKey,
+      async () => {
+        const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+        const [recentGroups, candidates] = await Promise.all([
+          prisma.watchHistory.groupBy({
+            by: ['movieId'],
+            where: { lastWatchedAt: { gte: sevenDaysAgo } },
+            _count: { movieId: true },
+          }),
+          prisma.movie.findMany({
+            where: { isPublished: true },
+            include: { genres: { include: { genre: true } } },
+            orderBy: [{ viewCount: 'desc' }, { rating: 'desc' }, { releaseYear: 'desc' }],
+            take: 60,
+          }),
+        ]);
+
+        const recentMap = new Map(recentGroups.map((g) => [g.movieId, g._count.movieId]));
+        const ranked = candidates
+          .map((m) => {
+            const recentViews = recentMap.get(m.id) ?? 0;
+            const trendScore = recentViews * 5 + m.viewCount * 0.5 + m.rating * 2 + (m.featured ? 1.5 : 0);
+            return { movie: m, trendScore };
+          })
+          .sort((a, b) => b.trendScore - a.trendScore)
+          .slice(0, limit)
+          .map(({ movie }) => serializeMovie(movie));
+
+        return { movies: ranked };
+      },
+      60_000,
+      300_000,
+    );
+
+    reply.header('Cache-Control', 'public, max-age=60, s-maxage=120, stale-while-revalidate=300');
+    return reply.send(payload);
+  });
+
+  // POST /api/movies/:id/view — Ghi nhận lượt xem thật (rate-limited)
+  app.post<{ Params: { id: string } }>(
+    '/:id/view',
+    {
+      config: {
+        rateLimit: { max: 30, timeWindow: '1 minute' },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      const updated = await prisma.movie
+        .update({
+          where: { id },
+          data: { viewCount: { increment: 1 } },
+          select: { id: true, viewCount: true },
+        })
+        .catch(() => null);
+
+      if (!updated) {
+        return reply.code(404).send({ error: 'NotFound', message: 'Phim không tồn tại.' });
+      }
+
+      apiCache.invalidatePrefix('movies:trending:');
+      return reply.send({ ok: true, viewCount: updated.viewCount });
+    },
+  );
+
   // GET /api/movies/genres
   app.get('/genres', async (_request, reply) => {
     const payload = await apiCache.getOrFetch(

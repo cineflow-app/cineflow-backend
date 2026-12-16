@@ -26,6 +26,7 @@ model User {
   watchHistory    WatchHistory[]
   episodeProgress EpisodeProgress[]
   watchlist       Watchlist[]
+  playlists       Playlist[]
   reviews         Review[]
 
   @@map("users")
@@ -60,6 +61,7 @@ model Movie {
   streamUrl       String
   trailerUrl      String?
   rating          Float          @default(0)
+  viewCount       Int            @default(0)
   featured        Boolean        @default(false)
   isSeries        Boolean        @default(false)
   isPublished     Boolean        @default(true)
@@ -70,11 +72,13 @@ model Movie {
   watchHistory    WatchHistory[]
   episodeProgress EpisodeProgress[]
   watchlist       Watchlist[]
+  playlistItems   PlaylistItem[]
   episodes        Episode[]
   reviews         Review[]
 
   @@index([releaseYear])
   @@index([featured])
+  @@index([viewCount(sort: Desc)])
   @@index([searchText])
   @@map("movies")
 }
@@ -185,4 +189,37 @@ model Watchlist {
   @@unique([userId, movieId])
   @@index([userId, createdAt(sort: Desc)])
   @@map("watchlist")
+}
+
+model Playlist {
+  id          String         @id @default(cuid())
+  userId      String
+  slug        String         @unique
+  title       String
+  description String?
+  isPublic    Boolean        @default(true)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  user  User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items PlaylistItem[]
+
+  @@index([userId, updatedAt(sort: Desc)])
+  @@index([isPublic, updatedAt(sort: Desc)])
+  @@map("playlists")
+}
+
+model PlaylistItem {
+  id         String   @id @default(cuid())
+  playlistId String
+  movieId    String
+  position   Int      @default(0)
+  addedAt    DateTime @default(now())
+
+  playlist Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  movie    Movie    @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@unique([playlistId, movieId])
+  @@index([playlistId, position])
+  @@map("playlist_items")
 }
