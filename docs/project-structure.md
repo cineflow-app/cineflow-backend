@@ -22,6 +22,8 @@ D:\Projects\cineflow-app\backend\
 │   ├── deployment.md                                    # Hướng dẫn deploy Neon + Render + Vercel
 │   ├── git-workflow.md                                  # Quy ước tách commit & Conventional Commits
 │   ├── project-structure.md                             # Tài liệu cấu trúc thư mục & cây file hoàn chỉnh (file này)
+│   ├── plans/
+│   │   └── 2026-12-15-cineflow-roadmap-plan.md          # Kế hoạch triển khai & mở rộng Đợt 1 → Đợt 3
 │   └── specs/
 │       └── 2026-12-15-cineflow-design.md                # Bản Đặc tả Thiết kế Hoàn chỉnh v2.1
 ├── prisma/
@@ -104,7 +106,8 @@ D:\Projects\cineflow-app\frontend\
 │   │   ├── brand-icon.svg                               # Logo thương hiệu CineFlow (Navbar & PWA)
 │   │   ├── fallback-backdrop.svg                        # Ảnh nền dự phòng (không bao giờ lỗi ảnh vỡ)
 │   │   └── fallback-poster.svg                          # Ảnh poster dự phòng cho SmartImage
-│   └── sw.js                                            # Service Worker PWA (cache ảnh tĩnh, bỏ qua /api/)
+│   ├── offline.html                                     # Trang dự phòng khi mất mạng (chỉ dùng cho request.mode === 'navigate')
+│   └── sw.js                                            # Service Worker PWA (cache ảnh tĩnh, fallback offline.html, bỏ qua /api/)
 ├── src/
 │   ├── app/
 │   │   ├── account/page.tsx                             # Quản lý tài khoản & phiên đăng nhập hiện tại
