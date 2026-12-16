@@ -1,0 +1,163 @@
+# CineFlow — Bộ nhớ Dự án & Nhật ký Ngữ cảnh (PROJECT MEMORY)
+
+> **Quy tắc vận hành file này (Living Document):**
+> File này là **nguồn sự thật duy nhất (Single Source of Truth)** lưu toàn bộ ngữ cảnh, kiến trúc, quy ước bắt buộc, lịch sử phát triển, bài học sửa lỗi và lộ trình của dự án **CineFlow**.
+> Mỗi khi có **quyết định mới, tính năng mới, lỗi quan trọng đã sửa, thay đổi hạ tầng hoặc lưu ý cần ghi nhớ**, AI và lập trình viên phải **cập nhật / ghi bổ sung vào cuối mục 9 (Nhật ký Cập nhật)** và đồng bộ với bản gốc tại `D:\Projects\cineflow-app\PROJECT_MEMORY.md`.
+> **TUYỆT ĐỐI KHÔNG** ghi mật khẩu Database thật (`DATABASE_URL`), `JWT_SECRET`, API keys hay token bí mật vào file này.
+
+- **Phiên bản hiện tại:** `v2.2.0` (Production Live & Verified)
+- **Cập nhật lần cuối:** `2026-12-16`
+- **Thư mục gốc trên máy:** `D:\Projects\cineflow-app\`
+
+---
+
+## 1. Tổng quan Dự án & Production URLs
+
+**CineFlow** là ứng dụng web xem phim & Anime Vietsub Full-Stack + PWA theo chủ đề **Obsidian Aurora Cinema** (bầu trời đêm, ánh cực quang xanh lam–tím dịu mắt), tối ưu tốc độ tải, bảo mật theo chuẩn OWASP và chạy thực tế trên Cloud.
+
+| Thành phần | URL / Vị trí | Hạ tầng | Ghi chú |
+| :--- | :--- | :--- | :--- |
+| **Frontend (Live)** | `https://cineflow-frontend.vercel.app` | Vercel | Proxy `/api/*` → `BACKEND_INTERNAL_URL` qua `next.config.ts` để giữ `HttpOnly` cookie same-origin |
+| **Backend API (Live)** | `https://cineflow-backend-h1io.onrender.com` | Render | `CORS_ORIGIN=https://cineflow-frontend.vercel.app`, health check tại `/api/health` |
+| **Database (Live)** | Neon PostgreSQL 16 (`us-east-2`) | Neon Cloud | Connection string lưu trong `backend/.env` (gitignored); dùng **Direct URL** khi chạy `prisma db push` / `migrate` |
+| **GitHub Org** | `https://github.com/cineflow-app` | GitHub | Tổ chức chứa 2 repo độc lập |
+| **Repo Frontend** | `https://github.com/cineflow-app/cineflow-frontend` | `D:\Projects\cineflow-app\frontend` | Next.js 15 App Router + Playwright E2E |
+| **Repo Backend** | `https://github.com/cineflow-app/cineflow-backend` | `D:\Projects\cineflow-app\backend` | Fastify 5 + Prisma 6 + Docs |
+
+### Tài khoản Demo có sẵn trên Neon DB
+- **Admin:** `admin@cineflow.local` / `Admin@123456`
+- **User Demo:** `demo@cineflow.local` / `Demo@123456` (hỗ trợ nút **Đăng nhập Demo 1 chạm** trên trang `/login`)
+
+---
+
+## 2. Quy tắc Bắt buộc (User Standing Rules)
+
+1. **Tách riêng 2 Repo con trên GitHub Organization `cineflow-app`:**
+   - Mọi thay đổi ở Frontend commit & push riêng ở `D:\Projects\cineflow-app\frontend`.
+   - Mọi thay đổi ở Backend (và tài liệu hệ thống trong `backend/docs/`) commit & push riêng ở `D:\Projects\cineflow-app\backend`.
+2. **Quy chuẩn Commit (Conventional Commits — Bắt buộc):**
+   - Mỗi commit phải có **prefix rõ ràng**: `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `chore`, `security`.
+   - Phải có **tiêu đề ngắn gọn, rõ phạm vi** (ví dụ: `feat(playlists): add custom playlists CRUD and modal`) **KÈM nội dung chi tiết dạng gạch đầu dòng** giải thích đã thay đổi gì và vì sao.
+3. **Quy trình Nghiệm thu Khép kín (Test → Fix → Verify Loop):**
+   - Mỗi khi thêm tính năng hoặc sửa lỗi: viết/cập nhật test tương ứng → chạy `tsc --noEmit` + Unit/Integration tests (Vitest) + `next build` → chạy **Playwright E2E** kiểm thử như người dùng thật → sửa triệt để mọi lỗi phát sinh → lặp lại đến khi **0 lỗi, 0 retry**.
+4. **Cập nhật Bộ nhớ Dự án:**
+   - Mọi thông tin cần ghi nhớ, quyết định kỹ thuật hoặc tổng hợp mới đều ghi bổ sung vào `PROJECT_MEMORY.md` (và đồng bộ `backend/docs/project-memory.md`).
+5. **Bản quyền & An toàn nguồn phát:**
+   - Chỉ sử dụng nguồn phim Public Domain / Creative Commons / nguồn hợp pháp đã kiểm chứng HTTP 200 (HLS `.m3u8`, MP4, YouTube, Internet Archive). Không nhúng nguồn lậu, không lưu video vào Database.
+6. **Ghi chú Môi trường Windows:**
+   - Công cụ trên máy: Node `v22.16.0`, npm `10.9.2`, Git `2.49.0`, Docker `29.1.3` (không cài `gh` CLI và `vercel` CLI).
+
+---
+
+## 3. Kiến trúc Hệ thống & Công nghệ (v2.2.0)
+
+### Frontend (`cineflow-frontend`)
+- **Framework:** Next.js 15 (App Router), React 19, TypeScript (strict), Tailwind CSS v4.
+- **Typography & UI:** Font `Be Vietnam Pro` hỗ trợ tiếng Việt đầy đủ; thiết kế **Obsidian Aurora Cinema**; `SmartImage` có shimmer skeleton + ảnh SVG dự phòng (0% ảnh vỡ); không bao giờ để màn hình trống khi đang tải.
+- **Streaming Player:** `VideoPlayer.tsx` hỗ trợ HLS (`hls.js`), MP4, YouTube Embed, Internet Archive; có **Auto Next Episode**, lưu & đồng bộ tiến độ xem từng tập đa thiết bị.
+- **PWA:** `manifest.ts`, Service Worker `public/sw.js` (`v2` — chỉ fallback `/offline.html` khi `request.mode === 'navigate'`, bỏ qua `/api/*`), `PwaRegistrar.tsx`, Apple Web App meta.
+- **Tính năng chính (14 routes):**
+  - `/` (Trang chủ: Hero, **Top 10 Trending**, Continue Watching, Danh mục phim)
+  - `/explore` (Khám phá & lọc thể loại, sắp xếp)
+  - `/movies/[slug]` (Chi tiết phim, danh sách tập, tiến độ từng tập, nút lưu Playlist, Đánh giá & Bình luận)
+  - `/watch/[slug]` (Trình phát phim, chuyển tập, tự động ghi nhận lượt xem & đồng bộ tiến độ)
+  - `/playlists` & `/playlists/[slug]` (Danh sách phát cá nhân & công khai, tạo/sửa/xóa, thêm/gỡ phim)
+  - `/watchlist`, `/history`, `/account` (Quản lý phiên đăng nhập), `/login`, `/register`, `/admin` (Analytics & Quản lý kho phim)
+  - Tiện ích toàn cục: `CommandSearch` (`Ctrl+K`, tìm kiếm tiếng Việt không dấu + progressive fetch), `CineFlow AI Chat Box`, `ScrollToTop`.
+
+### Backend (`cineflow-backend`)
+- **Framework:** Fastify 5 + TypeScript + Zod validation.
+- **ORM & DB:** Prisma 6 (`binaryTargets = ["native", "rhel-openssl-3.0.x"]`) + Neon PostgreSQL 16.
+- **Caching:** Hybrid 2 tầng (`src/utils/cache.ts`) — **L1 in-memory SWR singleflight** + **L2 Upstash Redis REST** (tự động kích hoạt khi có `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`, fallback an toàn sang memory nếu không cấu hình). `GET /api/health` trả về `cacheBackend`.
+- **Tìm kiếm Tiếng Việt không dấu:** `src/utils/text.ts` (`normalizeVietnamese`, `buildMovieSearchText`) kết hợp cột index `Movie.searchText` (đã backfill 127/127 phim).
+- **Bảo mật:**
+  - `HttpOnly`, `Secure`, `SameSite` cookies cho Access Token & Refresh Token Rotation (lưu hash token trong bảng `refresh_tokens`, cho phép thu hồi từng phiên hoặc tất cả phiên).
+  - Password hashing chuẩn mạnh (`bcryptjs` / scrypt), RBAC (`USER` / `ADMIN`), chống IDOR chặt chẽ ở mọi endpoint sở hữu tài nguyên (Playlists, Reviews, History, Sessions).
+  - `@fastify/helmet`, `@fastify/cors` (whitelist origin chuẩn, trả `cb(null, false)` thay vì HTTP 500), `@fastify/rate-limit` (rate-limit riêng cho auth và `POST /api/movies/:id/view`).
+
+### Cơ sở Dữ liệu (11+ Prisma Models)
+- `User` (`users`), `RefreshToken` (`refresh_tokens`)
+- `Movie` (`movies` — gồm `searchText` indexed & `viewCount`), `Episode` (`episodes`)
+- `Genre` (`genres`), `MovieGenre` (`movie_genres`)
+- `WatchHistory` (`watch_history`), `EpisodeProgress` (`episode_progress`)
+- `Watchlist` (`watchlist`), `Review` (`reviews`)
+- `Playlist` (`playlists`), `PlaylistItem` (`playlist_items`)
+
+---
+
+## 4. Trạng thái Kiểm thử Đã Nghiệm thu (68/68 PASS)
+
+| Bộ kiểm thử | Lệnh chạy | Kết quả gần nhất |
+| :--- | :--- | :--- |
+| **Backend Unit & API Security** | `cd backend && npm run typecheck && npx vitest run` | **39/39 PASS** (8 files: `ai`, `cache`, `catalog`, `playlists`, `routes`, `security`, `text`, `validation`) |
+| **Frontend Unit & Build** | `cd frontend && npm run typecheck && npx vitest run && npm run build` | **17/17 PASS** (4 files) + **14/14 routes** build sạch |
+| **Playwright E2E (Live Prod)** | `cd frontend && npm run test:e2e` | **12/12 PASS** trên `https://cineflow-frontend.vercel.app` (`41.8s`, 0 retries) |
+
+---
+
+## 5. Tài liệu Kiến trúc & Thiết kế Đã Có
+
+- Bản Đặc tả Thiết kế: `backend/docs/specs/2026-12-15-cineflow-design.md`
+- Kế hoạch Lộ trình Phase 1–3: `backend/docs/plans/2026-12-15-cineflow-roadmap-plan.md`
+- Cây thư mục & File hoàn chỉnh: `backend/docs/project-structure.md`
+- Kiến trúc, Triển khai & Git Workflow: `backend/docs/architecture.md`, `backend/docs/deployment.md`, `backend/docs/git-workflow.md`
+- Design System & README: `frontend/DESIGN.md`, `frontend/README.md`, `backend/README.md`
+
+---
+
+## 6. Lịch sử Các Giai đoạn Đã Hoàn thành (Changelog)
+
+- **v1.0.0 — MVP & Deploy Cloud:** Xây dựng full-stack Next.js 15 + Fastify 5 + Neon PostgreSQL, giao diện trời đêm, Auth HttpOnly cookie, lịch sử xem, watchlist, tách 2 repo vào GitHub Org `cineflow-app`, deploy lên Vercel + Render.
+- **v2.0.0 — Nâng cấp Nội dung & Tính năng:** Nạp 127+ phim & Anime Vietsub, hỗ trợ Episodes/Seasons + Auto Next Episode, Đánh giá & Bình luận, CineFlow AI Chat Box, Admin Analytics Dashboard, quản lý phiên đăng nhập, Command Search (`Ctrl+K`), Demo 1-click Login.
+- **v2.0.1 — Fix UX Scroll & Search (`cb07d2c`, `590bbb4`):**
+  - Sửa lỗi trang chi tiết phim nhảy xuống cuối trang khi mở phim.
+  - Sửa lỗi overlay hover của `MovieCard` chặn click vào poster.
+  - Tối ưu `CommandSearch` chạy progressive (kết quả Neon DB hiện ngay không bị chặn bởi Internet Archive API).
+- **v2.1.0 — Đợt 1 (Foundation & Performance — `2b1a4f2`, `7cdf282`, `14e67b8`):**
+  - Tìm kiếm tiếng Việt không dấu (`Movie.searchText` + backfill 127/127 phim).
+  - Đồng bộ tiến độ xem từng tập đa thiết bị (`EpisodeProgress` + `PUT /api/history/episodes/:episodeId`).
+  - Nâng cấp Cache 2 tầng (L1 SWR + L2 Upstash Redis REST tùy chọn).
+  - Hoàn thiện PWA (`manifest.ts`, `sw.js` v2, `offline.html`, `PwaRegistrar`).
+- **v2.2.0 — Đợt 2 Phần 1 (Trending & Custom Playlists — `68bcb05`, `d054d49`):**
+  - **Top 10 Trending:** `Movie.viewCount`, `GET /api/movies/trending?limit=10` (tính từ `watch_history` 7 ngày + `viewCount` + `rating`), `POST /api/movies/:id/view` có rate-limit.
+  - **Custom Playlists:** Schema `Playlist` & `PlaylistItem`, full CRUD API chống IDOR + quyền riêng tư `403`, trang `/playlists`, `/playlists/[slug]`, `SaveToPlaylistModal`, menu Navbar Desktop & Mobile.
+
+---
+
+## 7. Bài học Kinh nghiệm & Các Lỗi Đã Khắc phục (Lessons Learned)
+
+> Đọc mục này trước khi sửa code tương tự để không bao giờ lặp lại lỗi cũ.
+
+1. **Render Build với `NODE_ENV=production`:** `npm ci` bỏ qua `devDependencies` khiến `tsc` lỗi thiếu `@types/node`, `@types/jsonwebtoken`, `typescript`, `prisma`. **Giải pháp:** Giữ các package cần cho build trong `dependencies` của `backend/package.json`.
+2. **Next.js App Router nhảy xuống cuối trang:** `html { scroll-behavior: smooth; }` xung đột với scroll restoration của Next.js + sticky `Navbar`. **Giải pháp:** Không đặt `scroll-behavior: smooth` toàn cục trên `html`, dùng `ScrollToTop.tsx` trong `layout.tsx` và reset scroll khi đổi tập.
+3. **CORS Origin không hợp lệ trả HTTP 500:** Trong `@fastify/cors`, gọi `cb(new Error(...), false)` sẽ biến thành lỗi 500. **Giải pháp:** Luôn gọi `cb(null, false)` để trình duyệt tự từ chối đúng chuẩn CORS.
+4. **Hover Overlay chặn click trên `MovieCard`:** Wrapper của overlay phải luôn giữ `pointer-events-none`, chỉ bật `group-hover:pointer-events-auto` trên các nút bấm bên trong.
+5. **Tránh chạy `next build` song song `next dev`:** Gây hỏng thư mục `.next/` với lỗi `__webpack_modules__[moduleId] is not a function`. Nếu gặp, dừng `next dev`, xóa `.next/` rồi chạy lại.
+6. **Playwright E2E bị flaky do click trước hydration:** Tránh dùng `waitUntil: 'domcontentloaded'` cho các trang cần React hydration; luôn scope locator của Command Search vào trong `[role="dialog"]`.
+7. **Service Worker không được chặn `/api/*`:** Chỉ fallback `offline.html` khi `request.mode === 'navigate'` và luôn bỏ qua mọi request `/api/*` để tránh cache nhầm dữ liệu xác thực/động.
+8. **Chống `NaN:NaN` trong `formatDuration`:** Luôn kiểm tra `!Number.isFinite(totalSeconds) || totalSeconds <= 0` trước khi format thời lượng.
+
+---
+
+## 8. Lộ trình Phát triển Tiếp theo (Roadmap)
+
+### Đợt 2 (Phần còn lại — Social & Auth Production)
+- [ ] **OAuth thật (Google / GitHub):** Đăng nhập 1 chạm bằng tài khoản Google/GitHub.
+- [ ] **Quên mật khẩu & Xác thực Email:** Tích hợp Resend / SMTP gửi token reset có thời hạn.
+- [ ] **Phân trang Bình luận & Kiểm duyệt Admin:** Pagination cho `reviews`, nút ẩn/xóa bình luận vi phạm trong `/admin`.
+- [ ] Cập nhật `backend/docs/project-structure.md` và `2026-12-15-cineflow-design.md` lên đồng bộ `v2.2.0` (bổ sung Trending & Playlists).
+
+### Đợt 3 (Scale & Trải nghiệm Nâng cao)
+- [ ] **Watch Party (Xem chung Realtime):** Phòng xem chung đồng bộ play/pause/seek + chat realtime (WebSocket / Ably / Pusher).
+- [ ] **Observability & Stream Health Checker:** Tích hợp Sentry theo dõi lỗi production; cron kiểm tra link `.m3u8`/video chết tự động.
+- [ ] **Loại bỏ Cold-Start Backend:** Cân nhắc chuyển Backend sang Vercel Functions / Fly.io / Render Paid hoặc keep-alive hợp lệ để không bị trễ ~50s khi Free tier Render ngủ đông.
+
+---
+
+## 9. Nhật ký Cập nhật Ngữ cảnh (Living Context Log)
+
+> **Hướng dẫn:** Mỗi khi có cột mốc, thay đổi cấu hình, quyết định thiết kế hoặc bài học mới, thêm 1 mục mới nhất lên đầu danh sách bên dưới theo mẫu `[YYYY-MM-DD] — Tiêu đề`.
+
+- **[2026-12-16] — Khởi tạo Bộ nhớ Dự án (`PROJECT_MEMORY.md`):**
+  - Tổng hợp toàn bộ ngữ cảnh từ `v1.0.0` đến `v2.2.0` (68/68 tests pass, live trên Vercel + Render + Neon).
+  - Thiết lập quy tắc: mọi kiến thức, quyết định, thay đổi quan trọng về sau sẽ được ghi nối tiếp vào file này và đồng bộ sang `backend/docs/project-memory.md`.
