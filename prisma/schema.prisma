@@ -28,6 +28,7 @@ model User {
   watchlist       Watchlist[]
   playlists       Playlist[]
   reviews         Review[]
+  watchPartyRooms WatchPartyRoom[]
 
   @@map("users")
 }
@@ -75,6 +76,7 @@ model Movie {
   playlistItems   PlaylistItem[]
   episodes        Episode[]
   reviews         Review[]
+  watchPartyRooms WatchPartyRoom[]
 
   @@index([releaseYear])
   @@index([featured])
@@ -226,4 +228,42 @@ model PlaylistItem {
   @@unique([playlistId, movieId])
   @@index([playlistId, position])
   @@map("playlist_items")
+}
+
+model WatchPartyRoom {
+  id           String   @id @default(cuid())
+  code         String   @unique
+  title        String
+  hostId       String
+  movieId      String
+  episodeId    String?
+  isPlaying    Boolean  @default(false)
+  playbackTime Float    @default(0)
+  lastSyncedAt DateTime @default(now())
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  host     User                @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  movie    Movie               @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  messages WatchPartyMessage[]
+
+  @@index([isActive, updatedAt(sort: Desc)])
+  @@index([hostId, isActive])
+  @@map("watch_party_rooms")
+}
+
+model WatchPartyMessage {
+  id         String   @id @default(cuid())
+  roomId     String
+  userId     String?
+  senderName String
+  content    String
+  kind       String   @default("CHAT")
+  createdAt  DateTime @default(now())
+
+  room WatchPartyRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, createdAt])
+  @@map("watch_party_messages")
 }

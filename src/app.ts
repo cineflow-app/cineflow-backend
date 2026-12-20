@@ -14,6 +14,7 @@ import { catalogRoutes } from './modules/catalog/catalog.routes.js';
 import { reviewsRoutes } from './modules/reviews/reviews.routes.js';
 import { playlistsRoutes } from './modules/playlists/playlists.routes.js';
 import { aiRoutes } from './modules/ai/ai.routes.js';
+import { watchPartyRoutes } from './modules/watch-party/watch-party.routes.js';
 
 export async function buildApp() {
   const app = Fastify({
@@ -75,7 +76,7 @@ export async function buildApp() {
       await prisma.$queryRaw`SELECT 1`;
       return reply.send({
         status: 'ok',
-        version: '2.3.0',
+        version: '2.4.0',
         runtime: process.env.VERCEL ? 'vercel-serverless' : 'node',
         cacheBackend: apiCache.backendName,
         database: 'connected',
@@ -95,6 +96,7 @@ export async function buildApp() {
   await app.register(reviewsRoutes, { prefix: '/api/reviews' });
   await app.register(playlistsRoutes, { prefix: '/api/playlists' });
   await app.register(aiRoutes, { prefix: '/api/ai' });
+  await app.register(watchPartyRoutes, { prefix: '/api/watch-party' });
 
   return app;
 }

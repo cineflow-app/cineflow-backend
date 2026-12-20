@@ -5,7 +5,7 @@
 > Mỗi khi có **quyết định mới, tính năng mới, lỗi quan trọng đã sửa, thay đổi hạ tầng hoặc lưu ý cần ghi nhớ**, AI và lập trình viên phải **cập nhật / ghi bổ sung vào cuối mục 9 (Nhật ký Cập nhật)** và đồng bộ với bản gốc tại `D:\Projects\cineflow-app\PROJECT_MEMORY.md`.
 > **TUYỆT ĐỐI KHÔNG** ghi mật khẩu Database thật (`DATABASE_URL`), `JWT_SECRET`, API keys hay token bí mật vào file này.
 
-- **Phiên bản hiện tại:** `v2.3.0` (Production Live & Verified)
+- **Phiên bản hiện tại:** `v2.4.0` (Production Live & Verified)
 - **Cập nhật lần cuối:** `2026-12-20`
 - **Thư mục gốc trên máy:** `D:\Projects\cineflow-app\`
 
@@ -85,13 +85,13 @@
 
 ---
 
-## 4. Trạng thái Kiểm thử Đã Nghiệm thu (78/78 PASS)
+## 4. Trạng thái Kiểm thử Đã Nghiệm thu (83/83 PASS)
 
 | Bộ kiểm thử | Lệnh chạy | Kết quả gần nhất |
 | :--- | :--- | :--- |
-| **Backend Unit & API Security** | `cd backend && npm run typecheck && npx vitest run` | **48/48 PASS** (10 files: `ai`, `cache`, `catalog`, `playlists`, `reviews-moderation`, `routes`, `security`, `stream-health`, `text`, `validation`) |
-| **Frontend Unit & Build** | `cd frontend && npm run typecheck && npx vitest run && npm run build` | **17/17 PASS** (4 files) + **14/14 routes** build sạch |
-| **Playwright E2E (Live Prod)** | `cd frontend && npm run test:e2e` | **13/13 PASS** trên `https://cineflow-frontend.vercel.app` |
+| **Backend Unit & API Security** | `cd backend && npm run typecheck && npx vitest run` | **52/52 PASS** (11 files: thêm `watch-party.test.ts`) |
+| **Frontend Unit & Build** | `cd frontend && npm run typecheck && npx vitest run && npm run build` | **17/17 PASS** (4 files) + **15/15 routes** build sạch |
+| **Playwright E2E (Live Prod)** | `cd frontend && npm run test:e2e` | **14/14 PASS** trên `https://cineflow-frontend.vercel.app` |
 
 ---
 
@@ -125,6 +125,10 @@
   - **Phân trang & Sắp xếp Bình luận:** `GET /api/reviews/:movieId?page=&limit=&sort=newest|highest|lowest` trả về `totalPages`, `hasMore`, `myReview`, chỉ tính rating từ bình luận không bị ẩn; UI `MovieReviews.tsx` hỗ trợ sắp xếp & nút "Xem thêm bình luận".
   - **Kiểm duyệt Bình luận Admin:** Thêm cột `isHidden`, `moderationNote`, `moderatedAt` vào `Review` (đã push Neon DB), API `GET /api/reviews/admin/list` & `PATCH /api/reviews/admin/:reviewId/moderate`, tab **Kiểm duyệt Bình luận** trong `/admin`.
   - **Sức khỏe Luồng phát (Stream Health Checker):** Utility `stream-health.ts` có lớp chống **OWASP SSRF** (chặn localhost, private IPv4/IPv6, metadata IP, non-http scheme), hỗ trợ YouTube oEmbed + fallback `Range GET` khi CDN chặn `HEAD`, API `POST /api/movies/:id/check-stream` & `POST /api/movies/admin/check-streams`, tab **Sức khỏe Luồng phát** trong `/admin`.
+- **v2.4.0 — Đợt 3 Phần 1 (Watch Party — Xem chung Realtime Serverless-Safe):**
+  - **Prisma Models:** Thêm `WatchPartyRoom` (`watch_party_rooms`) và `WatchPartyMessage` (`watch_party_messages`) lên Neon PostgreSQL, tương thích 100% với **Vercel Serverless** (không phụ thuộc WebSocket stateful).
+  - **Backend API (`/api/watch-party`):** Tạo phòng mã ngắn `CF-XXXX`, danh sách phòng LIVE, polling tăng dần `?after=ISO`, công thức bù trễ thời gian phát (`computeEffectivePlaybackTime`), Host-only sync play/pause/seek/đổi tập (`403` chống IDOR nếu khách cố chiếm quyền), chat & biểu cảm có rate-limit.
+  - **Frontend UI:** Sảnh `/party`, phòng xem chung `/party/[code]` với `PartyPlayer` (hỗ trợ HLS/MP4 + YouTube đồng bộ + tự dừng polling khi ẩn tab), Live Chat + Quick Reactions nổi (🔥 ❤️ 😂 😱 👏 ✨), nút **Xem chung** trên Navbar (Desktop & Mobile) và trang chi tiết phim.
 
 ---
 
@@ -152,7 +156,7 @@
 - [ ] Cập nhật `backend/docs/project-structure.md` và `2026-12-15-cineflow-design.md` lên đồng bộ `v2.3.0`.
 
 ### Đợt 3 (Scale & Trải nghiệm Nâng cao)
-- [ ] **Watch Party (Xem chung Realtime):** Phòng xem chung đồng bộ play/pause/seek + chat realtime (WebSocket / Ably / Pusher).
+- [x] **Watch Party (Xem chung Realtime):** Phòng xem chung đồng bộ play/pause/seek/đổi tập + chat & biểu cảm realtime (`/party`, `/party/[code]`, kiến trúc DB-backed tương thích Vercel Serverless, `v2.4.0`).
 - [x] **Stream Health Checker (Admin):** Kiểm tra link `.m3u8`/MP4/YouTube sống/chết có chống SSRF ngay trong `/admin` (`v2.3.0`).
 - [ ] **Observability (Sentry) & Cron tự động:** Tích hợp Sentry theo dõi lỗi production; cron quét stream định kỳ.
 - [ ] **Loại bỏ Cold-Start Backend:** Cân nhắc chuyển Backend sang Vercel Functions / Fly.io / Render Paid hoặc keep-alive hợp lệ để không bị trễ ~50s khi Free tier Render ngủ đông.
@@ -162,6 +166,12 @@
 ## 9. Nhật ký Cập nhật Ngữ cảnh (Living Context Log)
 
 > **Hướng dẫn:** Mỗi khi có cột mốc, thay đổi cấu hình, quyết định thiết kế hoặc bài học mới, thêm 1 mục mới nhất lên đầu danh sách bên dưới theo mẫu `[YYYY-MM-DD] — Tiêu đề`.
+
+- **[2026-12-20] — Phát hành `v2.4.0` (Watch Party — Xem chung Realtime):**
+  - Thiết kế kiến trúc **Watch Party Serverless-Safe** (Neon DB + bù trễ `effectivePlaybackTime` + incremental polling `?after=ISO` tạm dừng khi ẩn tab) để chạy ổn định 100% trên Backend `vercel-serverless` mà không cần bên thứ 3.
+  - Thêm bảng `watch_party_rooms` & `watch_party_messages` trên Neon, module `/api/watch-party` với kiểm soát Host-only chống IDOR và rate-limit.
+  - Xây dựng `/party`, `/party/[code]`, `PartyPlayer` (HLS/MP4/YouTube), gắn lối vào trên Navbar và nút 1 chạm **Xem chung** trên trang chi tiết phim.
+  - Tổng test tăng lên **83/83** (52 Backend + 17 Frontend + 14 Playwright E2E).
 
 - **[2026-12-20] — Phát hành `v2.3.0` (Phân trang Bình luận, Kiểm duyệt Admin & Sức khỏe Luồng phát):**
   - Đã cập nhật Prisma schema (`Review.isHidden`, `moderationNote`, `moderatedAt`) và đẩy thẳng lên Neon PostgreSQL.
