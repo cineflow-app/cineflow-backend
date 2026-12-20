@@ -157,7 +157,7 @@
 - [x] **OAuth thật (Google / GitHub):** Đã hoàn thiện full flow OAuth 2.0 + `timingSafeEqual` CSRF state + kiểm tra `email_verified` (`v2.5.0`, chỉ cần dán `GOOGLE_CLIENT_ID/SECRET`, `GITHUB_CLIENT_ID/SECRET` trên Vercel Backend để kích hoạt).
 - [x] **Quên mật khẩu & Xác thực Email (Resend):** Bảng `password_reset_tokens` (SHA-256 hash 15 phút), `/forgot-password`, `/reset-password` & Resend REST API (`v2.5.0`, chỉ cần dán `RESEND_API_KEY` để gửi email thật).
 - [x] **Phân trang Bình luận & Kiểm duyệt Admin:** Pagination + Sort cho `reviews`, tab Kiểm duyệt ẩn/hiện/xóa bình luận vi phạm trong `/admin` (`v2.3.0`).
-- [ ] Cập nhật `backend/docs/project-structure.md` và `2026-12-15-cineflow-design.md` lên đồng bộ `v2.5.0`.
+- [x] Cập nhật `backend/docs/project-structure.md` lên đồng bộ `v2.5.0` và dọn sạch code rác toàn dự án (`ponytail` + `react-best-practices`).
 
 ### Đợt 3 (Scale & Trải nghiệm Nâng cao)
 - [x] **Watch Party (Xem chung Realtime):** Phòng xem chung đồng bộ play/pause/seek/đổi tập + chat & biểu cảm realtime (`/party`, `/party/[code]`, kiến trúc DB-backed tương thích Vercel Serverless, `v2.4.0`).
@@ -170,6 +170,13 @@
 ## 9. Nhật ký Cập nhật Ngữ cảnh (Living Context Log)
 
 > **Hướng dẫn:** Mỗi khi có cột mốc, thay đổi cấu hình, quyết định thiết kế hoặc bài học mới, thêm 1 mục mới nhất lên đầu danh sách bên dưới theo mẫu `[YYYY-MM-DD] — Tiêu đề`.
+
+- **[2026-12-21] — Tổng rà soát & Dọn dẹp Code rác (`ponytail` + `vercel/react-best-practices` + `verification-before-completion`):**
+  - Loại bỏ 3 lời gọi SSR/Client chết (TMDB discover, TMDB status, Archive home-rows không render) trên Trang chủ & Trang Khám phá; thay bằng SSR song song `GET /api/movies/trending?limit=10` (loại bỏ waterfall Top 10 Trending).
+  - Xóa component chết `TmdbMovieCard` (54 dòng), 6 file SVG Blender không còn tham chiếu trong `public/images/`, gỡ tracking file rác `test-results/.last-run.json` và thêm `test-results/`, `playwright-report/` vào `.gitignore`.
+  - Áp dụng `bundle-dynamic-imports` (`next/dynamic`) cho `QuickPreviewModal` trong `HomeClient` & `ExploreClient`; bỏ subscription `useAuth()` dư thừa trong `ExploreClient`; sửa `<link rel="preconnect">` sang `i.ytimg.com` và footer lên `v2.5`.
+  - Bật cứng `"noUnusedLocals": true` và `"noUnusedParameters": true` ở cả `backend/tsconfig.json` & `frontend/tsconfig.json` để chặn code rác quay lại từ vòng biên dịch.
+  - Cập nhật đồng bộ `backend/.env.example` và `backend/docs/project-structure.md` lên `v2.5.0`.
 
 - **[2026-12-21] — Phát hành `v2.5.0` (Khôi phục mật khẩu qua Email Resend & Siết chặt bảo mật OAuth 2.0):**
   - Thêm bảng `password_reset_tokens` trên Neon DB, tích hợp Resend HTTP API (`src/utils/email.ts`) và các route `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` (anti-enumeration, thu hồi toàn bộ phiên cũ khi đổi mật khẩu).
