@@ -124,19 +124,23 @@ model EpisodeProgress {
 }
 
 model Review {
-  id        String   @id @default(cuid())
-  userId    String
-  movieId   String
-  rating    Int
-  comment   String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id             String    @id @default(cuid())
+  userId         String
+  movieId        String
+  rating         Int
+  comment        String
+  isHidden       Boolean   @default(false)
+  moderationNote String?
+  moderatedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
 
   @@unique([userId, movieId])
-  @@index([movieId, createdAt(sort: Desc)])
+  @@index([movieId, isHidden, createdAt(sort: Desc)])
+  @@index([isHidden, createdAt(sort: Desc)])
   @@map("reviews")
 }
 

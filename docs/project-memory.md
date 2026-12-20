@@ -5,8 +5,8 @@
 > Mỗi khi có **quyết định mới, tính năng mới, lỗi quan trọng đã sửa, thay đổi hạ tầng hoặc lưu ý cần ghi nhớ**, AI và lập trình viên phải **cập nhật / ghi bổ sung vào cuối mục 9 (Nhật ký Cập nhật)** và đồng bộ với bản gốc tại `D:\Projects\cineflow-app\PROJECT_MEMORY.md`.
 > **TUYỆT ĐỐI KHÔNG** ghi mật khẩu Database thật (`DATABASE_URL`), `JWT_SECRET`, API keys hay token bí mật vào file này.
 
-- **Phiên bản hiện tại:** `v2.2.0` (Production Live & Verified)
-- **Cập nhật lần cuối:** `2026-12-16`
+- **Phiên bản hiện tại:** `v2.3.0` (Production Live & Verified)
+- **Cập nhật lần cuối:** `2026-12-20`
 - **Thư mục gốc trên máy:** `D:\Projects\cineflow-app\`
 
 ---
@@ -85,13 +85,13 @@
 
 ---
 
-## 4. Trạng thái Kiểm thử Đã Nghiệm thu (68/68 PASS)
+## 4. Trạng thái Kiểm thử Đã Nghiệm thu (78/78 PASS)
 
 | Bộ kiểm thử | Lệnh chạy | Kết quả gần nhất |
 | :--- | :--- | :--- |
-| **Backend Unit & API Security** | `cd backend && npm run typecheck && npx vitest run` | **39/39 PASS** (8 files: `ai`, `cache`, `catalog`, `playlists`, `routes`, `security`, `text`, `validation`) |
+| **Backend Unit & API Security** | `cd backend && npm run typecheck && npx vitest run` | **48/48 PASS** (10 files: `ai`, `cache`, `catalog`, `playlists`, `reviews-moderation`, `routes`, `security`, `stream-health`, `text`, `validation`) |
 | **Frontend Unit & Build** | `cd frontend && npm run typecheck && npx vitest run && npm run build` | **17/17 PASS** (4 files) + **14/14 routes** build sạch |
-| **Playwright E2E (Live Prod)** | `cd frontend && npm run test:e2e` | **12/12 PASS** trên `https://cineflow-frontend.vercel.app` (`41.8s`, 0 retries) |
+| **Playwright E2E (Live Prod)** | `cd frontend && npm run test:e2e` | **13/13 PASS** trên `https://cineflow-frontend.vercel.app` |
 
 ---
 
@@ -121,6 +121,10 @@
 - **v2.2.0 — Đợt 2 Phần 1 (Trending & Custom Playlists — `68bcb05`, `d054d49`):**
   - **Top 10 Trending:** `Movie.viewCount`, `GET /api/movies/trending?limit=10` (tính từ `watch_history` 7 ngày + `viewCount` + `rating`), `POST /api/movies/:id/view` có rate-limit.
   - **Custom Playlists:** Schema `Playlist` & `PlaylistItem`, full CRUD API chống IDOR + quyền riêng tư `403`, trang `/playlists`, `/playlists/[slug]`, `SaveToPlaylistModal`, menu Navbar Desktop & Mobile.
+- **v2.3.0 — Đợt 2 Phần 2 (Review Pagination, Admin Moderation & Stream Health Checker):**
+  - **Phân trang & Sắp xếp Bình luận:** `GET /api/reviews/:movieId?page=&limit=&sort=newest|highest|lowest` trả về `totalPages`, `hasMore`, `myReview`, chỉ tính rating từ bình luận không bị ẩn; UI `MovieReviews.tsx` hỗ trợ sắp xếp & nút "Xem thêm bình luận".
+  - **Kiểm duyệt Bình luận Admin:** Thêm cột `isHidden`, `moderationNote`, `moderatedAt` vào `Review` (đã push Neon DB), API `GET /api/reviews/admin/list` & `PATCH /api/reviews/admin/:reviewId/moderate`, tab **Kiểm duyệt Bình luận** trong `/admin`.
+  - **Sức khỏe Luồng phát (Stream Health Checker):** Utility `stream-health.ts` có lớp chống **OWASP SSRF** (chặn localhost, private IPv4/IPv6, metadata IP, non-http scheme), hỗ trợ YouTube oEmbed + fallback `Range GET` khi CDN chặn `HEAD`, API `POST /api/movies/:id/check-stream` & `POST /api/movies/admin/check-streams`, tab **Sức khỏe Luồng phát** trong `/admin`.
 
 ---
 
@@ -142,14 +146,15 @@
 ## 8. Lộ trình Phát triển Tiếp theo (Roadmap)
 
 ### Đợt 2 (Phần còn lại — Social & Auth Production)
-- [ ] **OAuth thật (Google / GitHub):** Đăng nhập 1 chạm bằng tài khoản Google/GitHub.
-- [ ] **Quên mật khẩu & Xác thực Email:** Tích hợp Resend / SMTP gửi token reset có thời hạn.
-- [ ] **Phân trang Bình luận & Kiểm duyệt Admin:** Pagination cho `reviews`, nút ẩn/xóa bình luận vi phạm trong `/admin`.
-- [ ] Cập nhật `backend/docs/project-structure.md` và `2026-12-15-cineflow-design.md` lên đồng bộ `v2.2.0` (bổ sung Trending & Playlists).
+- [ ] **OAuth thật (Google / GitHub):** Đăng nhập 1 chạm bằng tài khoản Google/GitHub (cần OAuth Client ID/Secret từ user).
+- [ ] **Quên mật khẩu & Xác thực Email:** Tích hợp Resend / SMTP gửi token reset có thời hạn (cần API Key Resend/SMTP từ user).
+- [x] **Phân trang Bình luận & Kiểm duyệt Admin:** Pagination + Sort cho `reviews`, tab Kiểm duyệt ẩn/hiện/xóa bình luận vi phạm trong `/admin` (`v2.3.0`).
+- [ ] Cập nhật `backend/docs/project-structure.md` và `2026-12-15-cineflow-design.md` lên đồng bộ `v2.3.0`.
 
 ### Đợt 3 (Scale & Trải nghiệm Nâng cao)
 - [ ] **Watch Party (Xem chung Realtime):** Phòng xem chung đồng bộ play/pause/seek + chat realtime (WebSocket / Ably / Pusher).
-- [ ] **Observability & Stream Health Checker:** Tích hợp Sentry theo dõi lỗi production; cron kiểm tra link `.m3u8`/video chết tự động.
+- [x] **Stream Health Checker (Admin):** Kiểm tra link `.m3u8`/MP4/YouTube sống/chết có chống SSRF ngay trong `/admin` (`v2.3.0`).
+- [ ] **Observability (Sentry) & Cron tự động:** Tích hợp Sentry theo dõi lỗi production; cron quét stream định kỳ.
 - [ ] **Loại bỏ Cold-Start Backend:** Cân nhắc chuyển Backend sang Vercel Functions / Fly.io / Render Paid hoặc keep-alive hợp lệ để không bị trễ ~50s khi Free tier Render ngủ đông.
 
 ---
@@ -157,6 +162,12 @@
 ## 9. Nhật ký Cập nhật Ngữ cảnh (Living Context Log)
 
 > **Hướng dẫn:** Mỗi khi có cột mốc, thay đổi cấu hình, quyết định thiết kế hoặc bài học mới, thêm 1 mục mới nhất lên đầu danh sách bên dưới theo mẫu `[YYYY-MM-DD] — Tiêu đề`.
+
+- **[2026-12-20] — Phát hành `v2.3.0` (Phân trang Bình luận, Kiểm duyệt Admin & Sức khỏe Luồng phát):**
+  - Đã cập nhật Prisma schema (`Review.isHidden`, `moderationNote`, `moderatedAt`) và đẩy thẳng lên Neon PostgreSQL.
+  - Hoàn thiện API phân trang + sắp xếp bình luận (`newest|highest|lowest`), Admin Moderation (`GET /api/reviews/admin/list`, `PATCH /api/reviews/admin/:reviewId/moderate`) và Stream Health Checker có chống OWASP SSRF (`POST /api/movies/:id/check-stream`, `POST /api/movies/admin/check-streams`).
+  - Nâng cấp `/admin` thành 3 tab sạch đẹp: **Kho phim & Phân tích**, **Kiểm duyệt Bình luận**, **Sức khỏe Luồng phát**; nâng cấp `MovieReviews` với Sort + Load More.
+  - Backend tăng lên **48/48 tests PASS** (thêm `stream-health.test.ts` và `reviews-moderation.test.ts`), Frontend **17/17 tests PASS** + `next build` xanh 14/14 routes.
 
 - **[2026-12-16] — Khởi tạo Bộ nhớ Dự án (`PROJECT_MEMORY.md`):**
   - Tổng hợp toàn bộ ngữ cảnh từ `v1.0.0` đến `v2.2.0` (68/68 tests pass, live trên Vercel + Render + Neon).

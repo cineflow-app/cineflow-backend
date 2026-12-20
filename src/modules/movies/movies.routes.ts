@@ -1,8 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import type { Prisma } from '@prisma/client';
+import { z } from 'zod';
 import { prisma } from '../../config/prisma.js';
 import { optionalAuth, requireAdmin } from '../../middlewares/auth.js';
 import { apiCache } from '../../utils/cache.js';
+import { checkStreamHealth } from '../../utils/stream-health.js';
 import { buildMovieSearchText, normalizeVietnamese } from '../../utils/text.js';
 import {
   createEpisodeSchema,
@@ -482,6 +484,85 @@ export async function moviesRoutes(app: FastifyInstance) {
       }
       apiCache.invalidatePrefix('movies:');
       return reply.send({ ok: true });
+    },
+  );
+
+  // POST /api/movies/:id/check-stream — Admin kiểm tra sức khỏe link phát của 1 phim
+  app.post<{ Params: { id: string } }>(
+    '/:id/check-stream',
+    { preHandler: [requireAdmin] },
+    async (request, reply) => {
+      const movie = await prisma.movie.findUnique({
+        where: { id: request.params.id },
+        select: { id: true, slug: true, title: true, streamUrl: true },
+      });
+      if (!movie) {
+        return reply.code(404).send({ error: 'NotFound', message: 'Không tìm thấy phim.' });
+      }
+
+      const health = await checkStreamHealth(movie.streamUrl);
+      return reply.send({
+        result: {
+          movieId: movie.id,
+          slug: movie.slug,
+          title: movie.title,
+          ...health,
+        },
+      });
+    },
+  );
+
+  // POST /api/movies/admin/check-streams — Admin kiểm tra sức khỏe hàng loạt luồng phát
+  app.post(
+    '/admin/check-streams',
+    { preHandler: [requireAdmin] },
+    async (request, reply) => {
+      const batchSchema = z.object({
+        movieIds: z.array(z.string().min(1)).max(15).optional(),
+        limit: z.coerce.number().int().min(1).max(15).default(12),
+      });
+      const parsed = batchSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.code(400).send({
+          error: 'ValidationError',
+          message: 'Danh sách kiểm tra luồng phát không hợp lệ (tối đa 15 phim/lần).',
+        });
+      }
+
+      const { movieIds, limit } = parsed.data;
+      const movies = await prisma.movie.findMany({
+        where: movieIds && movieIds.length > 0 ? { id: { in: movieIds } } : { isPublished: true },
+        select: { id: true, slug: true, title: true, streamUrl: true },
+        orderBy: [{ viewCount: 'desc' }, { updatedAt: 'desc' }],
+        take: limit,
+      });
+
+      const results = [];
+      const concurrency = 4;
+      for (let i = 0; i < movies.length; i += concurrency) {
+        const chunk = movies.slice(i, i + concurrency);
+        const chunkResults = await Promise.all(
+          chunk.map(async (m) => {
+            const health = await checkStreamHealth(m.streamUrl);
+            return {
+              movieId: m.id,
+              slug: m.slug,
+              title: m.title,
+              ...health,
+            };
+          }),
+        );
+        results.push(...chunkResults);
+      }
+
+      const summary = {
+        checked: results.length,
+        healthy: results.filter((r) => r.status === 'healthy').length,
+        degraded: results.filter((r) => r.status === 'degraded').length,
+        broken: results.filter((r) => r.status === 'broken' || r.status === 'blocked').length,
+      };
+
+      return reply.send({ results, summary });
     },
   );
 }
