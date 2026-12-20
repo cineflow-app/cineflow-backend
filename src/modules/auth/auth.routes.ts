@@ -16,10 +16,21 @@ import {
 } from '../../utils/security.js';
 import {
   changePasswordSchema,
+  forgotPasswordSchema,
   loginSchema,
   registerSchema,
+  resetPasswordSchema,
   updateProfileSchema,
 } from './auth.schema.js';
+import { sendPasswordResetEmail } from '../../utils/email.js';
+
+function isStateMatch(expected: string | undefined, actual: string | undefined): boolean {
+  if (!expected || !actual) return false;
+  const a = Buffer.from(expected, 'utf8');
+  const b = Buffer.from(actual, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
 
 export async function authRoutes(app: FastifyInstance) {
   // POST /api/auth/register
@@ -380,14 +391,139 @@ export async function authRoutes(app: FastifyInstance) {
     return reply.send({ ok: true, revokedCount: result.count });
   });
 
-  // GET /api/auth/providers — Kiểm tra các phương thức đăng nhập OAuth đã cấu hình
+  // GET /api/auth/providers — Kiểm tra các phương thức đăng nhập OAuth & khôi phục email đã cấu hình
   app.get('/providers', async (_request, reply) => {
     return reply.send({
       google: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
       github: Boolean(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET),
+      emailReset: Boolean(env.RESEND_API_KEY),
       demo: true,
     });
   });
+
+  // POST /api/auth/forgot-password — Yêu cầu gửi liên kết đặt lại mật khẩu (chống User Enumeration)
+  app.post(
+    '/forgot-password',
+    { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } },
+    async (request, reply) => {
+      const parsed = forgotPasswordSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({
+          error: 'ValidationError',
+          message: 'Vui lòng nhập địa chỉ email hợp lệ.',
+        });
+      }
+
+      const email = parsed.data.email;
+      const safeResponse = {
+        ok: true,
+        emailConfigured: Boolean(env.RESEND_API_KEY),
+        message:
+          'Nếu email tồn tại trong hệ thống CineFlow, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu (hiệu lực 15 phút).',
+      };
+
+      // Protect demo account from password-reset takeover
+      if (email === 'demo@cineflow.local') {
+        return reply.send(safeResponse);
+      }
+
+      const user = await prisma.user.findUnique({
+        where: { email },
+        select: { id: true, email: true, name: true },
+      });
+
+      if (!user) {
+        return reply.send(safeResponse);
+      }
+
+      const rawToken = crypto.randomBytes(32).toString('hex');
+      const tokenHash = hashToken(rawToken);
+      const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+
+      await prisma.$transaction([
+        prisma.passwordResetToken.updateMany({
+          where: { userId: user.id, usedAt: null },
+          data: { usedAt: new Date() },
+        }),
+        prisma.passwordResetToken.create({
+          data: {
+            userId: user.id,
+            tokenHash,
+            expiresAt,
+          },
+        }),
+      ]);
+
+      const resetUrl = `${getAppBaseUrl()}/reset-password?token=${encodeURIComponent(rawToken)}`;
+      const emailResult = await sendPasswordResetEmail({
+        to: user.email,
+        userName: user.name,
+        resetUrl,
+        expiresMinutes: 15,
+      });
+
+      if (!emailResult.delivered) {
+        app.log.warn(
+          { provider: emailResult.provider, reason: emailResult.reason },
+          'Password reset email was not delivered',
+        );
+      }
+
+      return reply.send(safeResponse);
+    },
+  );
+
+  // POST /api/auth/reset-password — Xác nhận token & cập nhật mật khẩu mới (thu hồi toàn bộ phiên cũ)
+  app.post(
+    '/reset-password',
+    { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } },
+    async (request, reply) => {
+      const parsed = resetPasswordSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({
+          error: 'ValidationError',
+          message: 'Mã khôi phục hoặc mật khẩu mới chưa đạt yêu cầu bảo mật.',
+          details: parsed.error.flatten().fieldErrors,
+        });
+      }
+
+      const tokenHash = hashToken(parsed.data.token);
+      const record = await prisma.passwordResetToken.findUnique({
+        where: { tokenHash },
+      });
+
+      if (!record || record.usedAt || record.expiresAt < new Date()) {
+        return reply.code(400).send({
+          error: 'InvalidToken',
+          message: 'Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.',
+        });
+      }
+
+      const newHash = await hashPassword(parsed.data.newPassword);
+      const now = new Date();
+
+      await prisma.$transaction([
+        prisma.user.update({
+          where: { id: record.userId },
+          data: { passwordHash: newHash },
+        }),
+        prisma.passwordResetToken.update({
+          where: { id: record.id },
+          data: { usedAt: now },
+        }),
+        prisma.refreshToken.updateMany({
+          where: { userId: record.userId, revokedAt: null },
+          data: { revokedAt: now },
+        }),
+      ]);
+
+      clearAuthCookies(reply);
+      return reply.send({
+        ok: true,
+        message: 'Đặt lại mật khẩu thành công! Vui lòng đăng nhập lại bằng mật khẩu mới.',
+      });
+    },
+  );
 
   // POST /api/auth/demo — Đăng nhập nhanh 1 chạm bằng tài khoản Demo thật
   app.post(
@@ -430,11 +566,12 @@ export async function authRoutes(app: FastifyInstance) {
   );
 
   const OAUTH_STATE_COOKIE = 'cf_oauth_state';
-  const getAppBaseUrl = () =>
-    (env.CORS_ORIGIN.split(',')[0]?.trim() || env.APP_URL || 'http://localhost:3000').replace(
+  function getAppBaseUrl() {
+    return (env.CORS_ORIGIN.split(',')[0]?.trim() || env.APP_URL || 'http://localhost:3000').replace(
       /\/+$/,
       '',
     );
+  }
 
   // GET /api/auth/oauth/google — Bắt đầu đăng nhập Google OAuth 2.0
   app.get('/oauth/google', async (_request, reply) => {
@@ -468,7 +605,7 @@ export async function authRoutes(app: FastifyInstance) {
       const savedState = request.cookies?.[OAUTH_STATE_COOKIE];
       reply.clearCookie(OAUTH_STATE_COOKIE, { path: '/' });
 
-      if (!code || !state || !savedState || state !== savedState) {
+      if (!code || !isStateMatch(savedState, state)) {
         return reply.redirect(`${baseUrl}/login?error=oauth_state_invalid`);
       }
 
@@ -492,8 +629,12 @@ export async function authRoutes(app: FastifyInstance) {
         const profileRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
           headers: { Authorization: `Bearer ${tokenData.access_token}` },
         });
-        const profile = (await profileRes.json()) as { email?: string; name?: string };
-        if (!profile.email) {
+        const profile = (await profileRes.json()) as {
+          email?: string;
+          email_verified?: boolean;
+          name?: string;
+        };
+        if (!profile.email || profile.email_verified === false) {
           return reply.redirect(`${baseUrl}/login?error=oauth_no_email`);
         }
 
@@ -560,7 +701,7 @@ export async function authRoutes(app: FastifyInstance) {
       const savedState = request.cookies?.[OAUTH_STATE_COOKIE];
       reply.clearCookie(OAUTH_STATE_COOKIE, { path: '/' });
 
-      if (!code || !state || !savedState || state !== savedState) {
+      if (!code || !isStateMatch(savedState, state)) {
         return reply.redirect(`${baseUrl}/login?error=oauth_state_invalid`);
       }
 

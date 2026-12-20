@@ -19,6 +19,8 @@ const envSchema = z.object({
   GITHUB_CLIENT_SECRET: z.string().trim().optional().default(''),
   UPSTASH_REDIS_REST_URL: z.string().trim().optional().default(''),
   UPSTASH_REDIS_REST_TOKEN: z.string().trim().optional().default(''),
+  RESEND_API_KEY: z.string().trim().optional().default(''),
+  EMAIL_FROM: z.string().trim().optional().default('CineFlow <onboarding@resend.dev>'),
 });
 
 const parsed = envSchema.safeParse(process.env);

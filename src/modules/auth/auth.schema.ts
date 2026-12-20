@@ -31,3 +31,18 @@ export const changePasswordSchema = z.object({
     .regex(/[a-z]/, 'Mật khẩu mới cần ít nhất 1 chữ thường')
     .regex(/[0-9]/, 'Mật khẩu mới cần ít nhất 1 chữ số'),
 });
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Email không hợp lệ').max(255),
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().trim().min(20, 'Mã khôi phục không hợp lệ').max(256),
+  newPassword: z
+    .string()
+    .min(8, 'Mật khẩu mới phải có ít nhất 8 ký tự')
+    .max(128)
+    .regex(/[A-Z]/, 'Mật khẩu mới cần ít nhất 1 chữ hoa')
+    .regex(/[a-z]/, 'Mật khẩu mới cần ít nhất 1 chữ thường')
+    .regex(/[0-9]/, 'Mật khẩu mới cần ít nhất 1 chữ số'),
+});

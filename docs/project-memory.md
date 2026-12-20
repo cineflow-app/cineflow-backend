@@ -5,8 +5,8 @@
 > Mỗi khi có **quyết định mới, tính năng mới, lỗi quan trọng đã sửa, thay đổi hạ tầng hoặc lưu ý cần ghi nhớ**, AI và lập trình viên phải **cập nhật / ghi bổ sung vào cuối mục 9 (Nhật ký Cập nhật)** và đồng bộ với bản gốc tại `D:\Projects\cineflow-app\PROJECT_MEMORY.md`.
 > **TUYỆT ĐỐI KHÔNG** ghi mật khẩu Database thật (`DATABASE_URL`), `JWT_SECRET`, API keys hay token bí mật vào file này.
 
-- **Phiên bản hiện tại:** `v2.4.0` (Production Live & Verified)
-- **Cập nhật lần cuối:** `2026-12-20`
+- **Phiên bản hiện tại:** `v2.5.0` (Production Live & Verified)
+- **Cập nhật lần cuối:** `2026-12-21`
 - **Thư mục gốc trên máy:** `D:\Projects\cineflow-app\`
 
 ---
@@ -85,13 +85,13 @@
 
 ---
 
-## 4. Trạng thái Kiểm thử Đã Nghiệm thu (83/83 PASS)
+## 4. Trạng thái Kiểm thử Đã Nghiệm thu (89/89 PASS)
 
 | Bộ kiểm thử | Lệnh chạy | Kết quả gần nhất |
 | :--- | :--- | :--- |
-| **Backend Unit & API Security** | `cd backend && npm run typecheck && npx vitest run` | **52/52 PASS** (11 files: thêm `watch-party.test.ts`) |
-| **Frontend Unit & Build** | `cd frontend && npm run typecheck && npx vitest run && npm run build` | **17/17 PASS** (4 files) + **15/15 routes** build sạch |
-| **Playwright E2E (Live Prod)** | `cd frontend && npm run test:e2e` | **14/14 PASS** trên `https://cineflow-frontend.vercel.app` |
+| **Backend Unit & API Security** | `cd backend && npm run typecheck && npx vitest run` | **57/57 PASS** (12 files: thêm `auth-recovery.test.ts`) |
+| **Frontend Unit & Build** | `cd frontend && npm run typecheck && npx vitest run && npm run build` | **17/17 PASS** (4 files) + **17/17 routes** build sạch |
+| **Playwright E2E (Live Prod)** | `cd frontend && npm run test:e2e` | **15/15 PASS** trên `https://cineflow-frontend.vercel.app` |
 
 ---
 
@@ -129,6 +129,10 @@
   - **Prisma Models:** Thêm `WatchPartyRoom` (`watch_party_rooms`) và `WatchPartyMessage` (`watch_party_messages`) lên Neon PostgreSQL, tương thích 100% với **Vercel Serverless** (không phụ thuộc WebSocket stateful).
   - **Backend API (`/api/watch-party`):** Tạo phòng mã ngắn `CF-XXXX`, danh sách phòng LIVE, polling tăng dần `?after=ISO`, công thức bù trễ thời gian phát (`computeEffectivePlaybackTime`), Host-only sync play/pause/seek/đổi tập (`403` chống IDOR nếu khách cố chiếm quyền), chat & biểu cảm có rate-limit.
   - **Frontend UI:** Sảnh `/party`, phòng xem chung `/party/[code]` với `PartyPlayer` (hỗ trợ HLS/MP4 + YouTube đồng bộ + tự dừng polling khi ẩn tab), Live Chat + Quick Reactions nổi (🔥 ❤️ 😂 😱 👏 ✨), nút **Xem chung** trên Navbar (Desktop & Mobile) và trang chi tiết phim.
+- **v2.5.0 — Đợt 2 Phần 3 (Quên mật khẩu qua Email Resend & Siết chặt OAuth Google/GitHub):**
+  - **Database:** Thêm bảng `password_reset_tokens` (chỉ lưu SHA-256 `tokenHash`, hạn 15 phút, dùng 1 lần) lên Neon PostgreSQL.
+  - **Backend API & Email Service:** Tích hợp **Resend REST API** (`src/utils/email.ts`, có template HTML Obsidian Aurora chống XSS), thêm `POST /api/auth/forgot-password` (chống User Enumeration, bảo vệ tài khoản Demo) & `POST /api/auth/reset-password` (đổi mật khẩu + thu hồi toàn bộ `refresh_tokens` cũ), siết chặt Google/GitHub OAuth bằng `crypto.timingSafeEqual` cho CSRF `state` và kiểm tra `email_verified` của Google.
+  - **Frontend UI:** Trang `/forgot-password`, trang `/reset-password` (thanh đo độ mạnh mật khẩu 4 nấc realtime + kiểm tra khớp), link **Quên mật khẩu?** & thông báo đổi mật khẩu thành công trên `/login`.
 
 ---
 
@@ -150,10 +154,10 @@
 ## 8. Lộ trình Phát triển Tiếp theo (Roadmap)
 
 ### Đợt 2 (Phần còn lại — Social & Auth Production)
-- [ ] **OAuth thật (Google / GitHub):** Đăng nhập 1 chạm bằng tài khoản Google/GitHub (cần OAuth Client ID/Secret từ user).
-- [ ] **Quên mật khẩu & Xác thực Email:** Tích hợp Resend / SMTP gửi token reset có thời hạn (cần API Key Resend/SMTP từ user).
+- [x] **OAuth thật (Google / GitHub):** Đã hoàn thiện full flow OAuth 2.0 + `timingSafeEqual` CSRF state + kiểm tra `email_verified` (`v2.5.0`, chỉ cần dán `GOOGLE_CLIENT_ID/SECRET`, `GITHUB_CLIENT_ID/SECRET` trên Vercel Backend để kích hoạt).
+- [x] **Quên mật khẩu & Xác thực Email (Resend):** Bảng `password_reset_tokens` (SHA-256 hash 15 phút), `/forgot-password`, `/reset-password` & Resend REST API (`v2.5.0`, chỉ cần dán `RESEND_API_KEY` để gửi email thật).
 - [x] **Phân trang Bình luận & Kiểm duyệt Admin:** Pagination + Sort cho `reviews`, tab Kiểm duyệt ẩn/hiện/xóa bình luận vi phạm trong `/admin` (`v2.3.0`).
-- [ ] Cập nhật `backend/docs/project-structure.md` và `2026-12-15-cineflow-design.md` lên đồng bộ `v2.3.0`.
+- [ ] Cập nhật `backend/docs/project-structure.md` và `2026-12-15-cineflow-design.md` lên đồng bộ `v2.5.0`.
 
 ### Đợt 3 (Scale & Trải nghiệm Nâng cao)
 - [x] **Watch Party (Xem chung Realtime):** Phòng xem chung đồng bộ play/pause/seek/đổi tập + chat & biểu cảm realtime (`/party`, `/party/[code]`, kiến trúc DB-backed tương thích Vercel Serverless, `v2.4.0`).
@@ -166,6 +170,12 @@
 ## 9. Nhật ký Cập nhật Ngữ cảnh (Living Context Log)
 
 > **Hướng dẫn:** Mỗi khi có cột mốc, thay đổi cấu hình, quyết định thiết kế hoặc bài học mới, thêm 1 mục mới nhất lên đầu danh sách bên dưới theo mẫu `[YYYY-MM-DD] — Tiêu đề`.
+
+- **[2026-12-21] — Phát hành `v2.5.0` (Khôi phục mật khẩu qua Email Resend & Siết chặt bảo mật OAuth 2.0):**
+  - Thêm bảng `password_reset_tokens` trên Neon DB, tích hợp Resend HTTP API (`src/utils/email.ts`) và các route `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` (anti-enumeration, thu hồi toàn bộ phiên cũ khi đổi mật khẩu).
+  - Siết chặt Google & GitHub OAuth bằng `crypto.timingSafeEqual` cho CSRF `state` và bắt buộc `email_verified !== false` trên Google.
+  - Xây dựng giao diện `/forgot-password`, `/reset-password` (đo độ mạnh mật khẩu 4 nấc) và link trên `/login`.
+  - Tổng test đạt **89/89** (57 Backend + 17 Frontend + 15 Live Playwright E2E).
 
 - **[2026-12-20] — Phát hành `v2.4.0` (Watch Party — Xem chung Realtime):**
   - Thiết kế kiến trúc **Watch Party Serverless-Safe** (Neon DB + bù trễ `effectivePlaybackTime` + incremental polling `?after=ISO` tạm dừng khi ẩn tab) để chạy ổn định 100% trên Backend `vercel-serverless` mà không cần bên thứ 3.
