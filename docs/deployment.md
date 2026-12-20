@@ -27,3 +27,15 @@
 3. Thêm Environment Variable:
    - `BACKEND_INTERNAL_URL=https://<ten-backend-cua-ban>.onrender.com`
 4. Bấm **Deploy**. Vercel sẽ tự cấp HTTPS và proxy toàn bộ `/api/*` về Backend an toàn.
+
+## 4. Kích hoạt Đăng ký & Đăng nhập Mạng xã hội (OAuth 2.0 — Tùy chọn)
+Tất cả 4 nhà cung cấp (**Google, Facebook, Discord, GitHub**) đều đã tích hợp sẵn ở Backend & Frontend (`/register`, `/login`, `/account`). Chỉ cần tạo ứng dụng OAuth miễn phí và thêm cặp biến môi trường vào **Backend Environment Variables** (Vercel / Render):
+
+| Nhà cung cấp | Nơi tạo App miễn phí | Authorized Redirect / Callback URL | Biến môi trường Backend |
+| :--- | :--- | :--- | :--- |
+| **Google** | [Google Cloud Console](https://console.cloud.google.com/apis/credentials) → OAuth Client ID (Web) | `https://cineflow-frontend.vercel.app/api/auth/oauth/google/callback` | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
+| **Facebook** | [Meta for Developers](https://developers.facebook.com/apps) → Facebook Login | `https://cineflow-frontend.vercel.app/api/auth/oauth/facebook/callback` | `FACEBOOK_CLIENT_ID`, `FACEBOOK_CLIENT_SECRET` |
+| **Discord** | [Discord Developer Portal](https://discord.com/developers/applications) → OAuth2 | `https://cineflow-frontend.vercel.app/api/auth/oauth/discord/callback` | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` |
+| **GitHub** | [GitHub Developer Settings](https://github.com/settings/developers) → OAuth Apps | `https://cineflow-frontend.vercel.app/api/auth/oauth/github/callback` | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` |
+
+> Sau khi lưu biến môi trường và Redeploy Backend, dấu chấm xanh sẽ tự bật trên các nút mạng xã hội tương ứng ở `/register` & `/login`.

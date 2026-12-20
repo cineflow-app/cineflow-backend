@@ -2,10 +2,10 @@
 
 > **Quy tắc vận hành file này (Living Document):**
 > File này là **nguồn sự thật duy nhất (Single Source of Truth)** lưu toàn bộ ngữ cảnh, kiến trúc, quy ước bắt buộc, lịch sử phát triển, bài học sửa lỗi và lộ trình của dự án **CineFlow**.
-> Mỗi khi có **quyết định mới, tính năng mới, lỗi quan trọng đã sửa, thay đổi hạ tầng hoặc lưu ý cần ghi nhớ**, AI và lập trình viên phải **cập nhật / ghi bổ sung vào cuối mục 9 (Nhật ký Cập nhật)** và đồng bộ với bản gốc tại `D:\Projects\cineflow-app\PROJECT_MEMORY.md`.
+> Mỗi khi có **quyết định mới, tính năng mới, lỗi quan trọng đã sửa, thay đổi hạ tầng hoặc lưu ý cần ghi nhớ**, AI và lập trình viên phải **cập nhật / ghi bổ sung vào cuối mục 9 (Nhật ký Cập nhật)** và đồng bộ bản sao tại `backend/docs/project-memory.md`.
 > **TUYỆT ĐỐI KHÔNG** ghi mật khẩu Database thật (`DATABASE_URL`), `JWT_SECRET`, API keys hay token bí mật vào file này.
 
-- **Phiên bản hiện tại:** `v2.5.0` (Production Live & Verified)
+- **Phiên bản hiện tại:** `v2.6.0` (Production Live & Verified)
 - **Cập nhật lần cuối:** `2026-12-21`
 - **Thư mục gốc trên máy:** `D:\Projects\cineflow-app\`
 
@@ -85,12 +85,12 @@
 
 ---
 
-## 4. Trạng thái Kiểm thử Đã Nghiệm thu (89/89 PASS)
+## 4. Trạng thái Kiểm thử Đã Nghiệm thu (97/97 PASS)
 
 | Bộ kiểm thử | Lệnh chạy | Kết quả gần nhất |
 | :--- | :--- | :--- |
-| **Backend Unit & API Security** | `cd backend && npm run typecheck && npx vitest run` | **57/57 PASS** (12 files: thêm `auth-recovery.test.ts`) |
-| **Frontend Unit & Build** | `cd frontend && npm run typecheck && npx vitest run && npm run build` | **17/17 PASS** (4 files) + **17/17 routes** build sạch |
+| **Backend Unit & API Security** | `cd backend && npm run typecheck && npx vitest run` | **63/63 PASS** (13 files: thêm `oauth.test.ts`) |
+| **Frontend Unit & Build** | `cd frontend && npm run typecheck && npx vitest run && npm run build` | **19/19 PASS** (5 files: thêm `oauth-ui.test.ts`) + **17/17 routes** build sạch |
 | **Playwright E2E (Live Prod)** | `cd frontend && npm run test:e2e` | **15/15 PASS** trên `https://cineflow-frontend.vercel.app` |
 
 ---
@@ -133,6 +133,10 @@
   - **Database:** Thêm bảng `password_reset_tokens` (chỉ lưu SHA-256 `tokenHash`, hạn 15 phút, dùng 1 lần) lên Neon PostgreSQL.
   - **Backend API & Email Service:** Tích hợp **Resend REST API** (`src/utils/email.ts`, có template HTML Obsidian Aurora chống XSS), thêm `POST /api/auth/forgot-password` (chống User Enumeration, bảo vệ tài khoản Demo) & `POST /api/auth/reset-password` (đổi mật khẩu + thu hồi toàn bộ `refresh_tokens` cũ), siết chặt Google/GitHub OAuth bằng `crypto.timingSafeEqual` cho CSRF `state` và kiểm tra `email_verified` của Google.
   - **Frontend UI:** Trang `/forgot-password`, trang `/reset-password` (thanh đo độ mạnh mật khẩu 4 nấc realtime + kiểm tra khớp), link **Quên mật khẩu?** & thông báo đổi mật khẩu thành công trên `/login`.
+- **v2.6.0 — Đăng ký & Đăng nhập Mạng xã hội Đa nền tảng (Google, Facebook, Discord, GitHub):**
+  - **Database:** Thêm bảng `oauth_accounts` (`OAuthAccount`, unique `(provider, providerAccountId)`) lên Neon PostgreSQL để liên kết nhiều mạng xã hội và hỗ trợ cả tài khoản Facebook đăng ký bằng số điện thoại (không lộ email).
+  - **Backend OAuth Service (`src/modules/auth/oauth.service.ts`):** Hợp nhất & mở rộng OAuth 2.0 cho **4 nhà cung cấp** (**Google, Facebook Graph API v21.0 + HMAC `appsecret_proof`, Discord `verified` email, GitHub `verified` email**), chống CSRF bằng `crypto.timingSafeEqual`, chống open-redirect bằng whitelist `intent` (`login`/`register`), xử lý hủy quyền `access_denied`, thêm `GET /api/auth/oauth/accounts`.
+  - **Frontend UI (`SocialAuthButtons.tsx`):** Bổ sung cụm 4 nút **Google, Facebook, Discord, GitHub** với logo chuẩn 4 màu/thương hiệu lên cả `/register` và `/login`; bổ sung mục **Tài khoản mạng xã hội đã liên kết** trong `/account`; cập nhật hướng dẫn cấu hình Callback URL trong `backend/docs/deployment.md`.
 
 ---
 
@@ -170,6 +174,11 @@
 ## 9. Nhật ký Cập nhật Ngữ cảnh (Living Context Log)
 
 > **Hướng dẫn:** Mỗi khi có cột mốc, thay đổi cấu hình, quyết định thiết kế hoặc bài học mới, thêm 1 mục mới nhất lên đầu danh sách bên dưới theo mẫu `[YYYY-MM-DD] — Tiêu đề`.
+
+- **[2026-12-21] — Phát hành `v2.6.0` (Đăng ký & Đăng nhập Mạng xã hội: Google, Facebook, Discord, GitHub):**
+  - Thêm model `OAuthAccount` (`oauth_accounts`) trên Neon DB, tách dịch vụ `backend/src/modules/auth/oauth.service.ts` hỗ trợ chuẩn OAuth 2.0 cho **Google, Facebook (v21.0 + `appsecret_proof`), Discord, GitHub**, thêm `GET /api/auth/oauth/accounts`.
+  - Tạo component dùng chung `SocialAuthButtons.tsx` hiển thị cả 4 nhà cung cấp trên `/register`, `/login` và hiển thị trạng thái liên kết trên `/account`.
+  - Thêm `backend/tests/oauth.test.ts` (6 tests), `frontend/tests/oauth-ui.test.ts` (2 tests) và mở rộng Playwright E2E — tổng kiểm thử đạt **97/97 PASS** (63 Backend + 19 Frontend + 15 Live E2E).
 
 - **[2026-12-21] — Tổng rà soát & Dọn dẹp Code rác (`ponytail` + `vercel/react-best-practices` + `verification-before-completion`):**
   - Loại bỏ 3 lời gọi SSR/Client chết (TMDB discover, TMDB status, Archive home-rows không render) trên Trang chủ & Trang Khám phá; thay bằng SSR song song `GET /api/movies/trending?limit=10` (loại bỏ waterfall Top 10 Trending).

@@ -1,4 +1,4 @@
-# CineFlow v2.5 — Cấu trúc Thư mục & Cây File Hoàn chỉnh
+# CineFlow v2.6 — Cấu trúc Thư mục & Cây File Hoàn chỉnh
 
 Dự án được tổ chức tại `D:\Projects\cineflow-app\` gồm **2 Git Repository độc lập** trong GitHub Organization `cineflow-app`:
 - `backend/` → https://github.com/cineflow-app/cineflow-backend
@@ -13,7 +13,7 @@ Dự án được tổ chức tại `D:\Projects\cineflow-app\` gồm **2 Git Re
 D:\Projects\cineflow-app\backend\
 ├── .github/
 │   └── workflows/
-│       └── ci.yml                                       # CI tự động: prisma generate, tsc (strict + noUnused), build, vitest (57 tests)
+│       └── ci.yml                                       # CI tự động: prisma generate, tsc (strict + noUnused), build, vitest (63 tests)
 ├── api/
 │   └── index.ts                                         # Entry point Vercel Serverless (Fastify adapter)
 ├── docker/
@@ -35,7 +35,7 @@ D:\Projects\cineflow-app\backend\
 │   │   └── migration_lock.toml                          # Khóa provider postgresql cho Prisma
 │   ├── backfill-search.ts                               # Script backfill cột searchText không dấu cho toàn bộ phim
 │   ├── cleanup-modern-only.ts                           # Script dọn phim cũ, giữ kho phim hiện đại 100% xem được
-│   ├── schema.prisma                                    # Schema 14 bảng PostgreSQL (binaryTargets rhel-openssl-3.0.x)
+│   ├── schema.prisma                                    # Schema 15 bảng PostgreSQL (thêm oauth_accounts, binaryTargets rhel-openssl-3.0.x)
 │   ├── seed-full-movies.ts                              # Seed bộ sưu tập phim lẻ/phim bộ Full HD
 │   ├── seed.ts                                          # Seed danh mục thể loại, phim mẫu & tài khoản demo/admin
 │   ├── sync-anime.ts                                    # Đồng bộ kho Anime Vietsub vào Neon PostgreSQL
@@ -51,8 +51,9 @@ D:\Projects\cineflow-app\backend\
 │   │   │   ├── ai.routes.ts                             # POST /api/ai/chat (rate-limited)
 │   │   │   └── ai.service.ts                            # Logic gợi ý phim grounded từ Neon DB (+ optional Gemini)
 │   │   ├── auth/
-│   │   │   ├── auth.routes.ts                           # Register, Login, Refresh Rotation, Sessions, OAuth 2.0 (timingSafeEqual), Forgot/Reset Password
-│   │   │   └── auth.schema.ts                           # Zod schema chính sách mật khẩu mạnh, email & token khôi phục
+│   │   │   ├── auth.routes.ts                           # Register, Login, Refresh Rotation, Sessions, OAuth 2.0 (Google/Facebook/Discord/GitHub), Forgot/Reset Password
+│   │   │   ├── auth.schema.ts                           # Zod schema chính sách mật khẩu mạnh, email & token khôi phục
+│   │   │   └── oauth.service.ts                         # Dịch vụ OAuth 2.0 đa nhà cung cấp (CSRF timingSafeEqual, Facebook appsecret_proof, chống open-redirect)
 │   │   ├── catalog/
 │   │   │   ├── catalog.routes.ts                        # API kho mở rộng Internet Archive & YouTube Anime/Full HD
 │   │   │   ├── catalog.schema.ts                        # Zod validation truy vấn catalog
@@ -78,13 +79,14 @@ D:\Projects\cineflow-app\backend\
 │   │   ├── security.ts                                  # Argon2id hash/verify, JWT HS256, SHA-256 token hash, cookies
 │   │   ├── stream-health.ts                             # Kiểm tra sức khỏe luồng phát (HTTP/HLS/YouTube oEmbed) có chống OWASP SSRF
 │   │   └── text.ts                                      # normalizeVietnamese (bỏ dấu, đ->d) & buildMovieSearchText
-│   ├── app.ts                                           # Khởi tạo Fastify, Helmet, CORS, Cookie, RateLimit, /api/health (v2.5.0)
+│   ├── app.ts                                           # Khởi tạo Fastify, Helmet, CORS, Cookie, RateLimit, /api/health (v2.6.0)
 │   └── server.ts                                        # Node HTTP entry point + graceful shutdown SIGINT/SIGTERM
-├── tests/                                               # 12 test suites — 57/57 Vitest PASS
+├── tests/                                               # 13 test suites — 63/63 Vitest PASS
 │   ├── ai.test.ts                                       # Test API AI Chat & grounded recommendation
 │   ├── auth-recovery.test.ts                            # Test Forgot/Reset password, Resend email XSS & OAuth CSRF state
 │   ├── cache.test.ts                                    # Test SWR, TTL hết hạn, singleflight & prefix invalidation
 │   ├── catalog.test.ts                                  # Test curated YouTube & Archive catalog helpers
+│   ├── oauth.test.ts                                    # Test OAuth 2.0 Google/Facebook/Discord/GitHub, appsecret_proof & chống open-redirect
 │   ├── playlists.test.ts                                # Test Zod schema & bảo vệ 401/400 cho Playlists
 │   ├── reviews-moderation.test.ts                       # Test phân trang đánh giá, RBAC Admin kiểm duyệt & Stream Checker
 │   ├── routes.test.ts                                   # Integration test HTTP (Helmet, CORS, 401, RBAC 403, 400)
@@ -109,7 +111,7 @@ D:\Projects\cineflow-app\backend\
 D:\Projects\cineflow-app\frontend\
 ├── .github/
 │   └── workflows/
-│       └── ci.yml                                       # CI tự động: tsc --noEmit (strict + noUnused), vitest (17 tests), next build
+│       └── ci.yml                                       # CI tự động: tsc --noEmit (strict + noUnused), vitest (19 tests), next build
 ├── .impeccable/
 │   └── design.json                                      # Token thiết kế Obsidian Aurora Cinema
 ├── e2e/
@@ -125,7 +127,7 @@ D:\Projects\cineflow-app\frontend\
 │   └── sw.js                                            # Service Worker PWA v2 (cache ảnh tĩnh, fallback offline.html, bỏ qua /api/)
 ├── src/
 │   ├── app/                                             # 17 routes App Router (Static + Dynamic SSR)
-│   │   ├── account/page.tsx                             # Quản lý tài khoản, đổi mật khẩu & thu hồi phiên thiết bị
+│   │   ├── account/page.tsx                             # Quản lý tài khoản, liên kết mạng xã hội, đổi mật khẩu & thu hồi phiên thiết bị
 │   │   ├── admin/page.tsx                               # Quản trị 3 tab: Kho phim & Phân tích | Kiểm duyệt Bình luận | Sức khỏe Luồng phát
 │   │   ├── explore/page.tsx                             # Trang Khám phá (Anime Vietsub HD & Kho Phim Full)
 │   │   ├── forgot-password/page.tsx                     # Yêu cầu gửi liên kết đặt lại mật khẩu qua Email
@@ -138,7 +140,7 @@ D:\Projects\cineflow-app\frontend\
 │   │   ├── playlists/
 │   │   │   ├── page.tsx                                 # Sảnh Bộ sưu tập cá nhân & công khai
 │   │   │   └── [slug]/page.tsx                          # Chi tiết Bộ sưu tập & quản lý phim bên trong
-│   │   ├── register/page.tsx                            # Đăng ký kèm thanh đo độ mạnh mật khẩu 4 nấc realtime
+│   │   ├── register/page.tsx                            # Đăng ký bằng Google/Facebook/Discord/GitHub + email (thanh đo độ mạnh mật khẩu 4 nấc)
 │   │   ├── reset-password/page.tsx                      # Đặt lại mật khẩu mới theo token + đo độ mạnh mật khẩu
 │   │   ├── watch/
 │   │   │   ├── [slug]/page.tsx                          # Xem phim chính (HLS/MP4/YouTube, chuyển tập, tự đồng bộ tiến độ & lượt xem)
@@ -159,7 +161,8 @@ D:\Projects\cineflow-app\frontend\
 │   │   ├── ai/
 │   │   │   └── AiChatWidget.tsx                         # Hộp chat CineFlow AI nổi ở góc dưới phải
 │   │   ├── auth/
-│   │   │   └── AuthShell.tsx                            # Bố cục Split UI cho Login / Register / Forgot / Reset Password
+│   │   │   ├── AuthShell.tsx                            # Bố cục Split UI cho Login / Register / Forgot / Reset Password
+│   │   │   └── SocialAuthButtons.tsx                    # Cụm nút OAuth 2.0 (Google, Facebook, Discord, GitHub) dùng chung cho /register, /login, /account
 │   │   ├── explore/
 │   │   │   └── ExploreClient.tsx                        # Client UI trang Khám phá (lazy-load QuickPreviewModal)
 │   │   ├── home/
@@ -201,10 +204,11 @@ D:\Projects\cineflow-app\frontend\
 │   │   └── youtube.ts                                   # Phân tích YouTube ID, embed URL & thumbnails
 │   └── types/
 │       └── index.ts                                     # Toàn bộ TypeScript interfaces dùng chung
-├── tests/                                               # 4 test suites — 17/17 Vitest PASS
+├── tests/                                               # 5 test suites — 19/19 Vitest PASS
 │   ├── admin-analytics.test.ts
 │   ├── api.test.ts
 │   ├── cache.test.ts
+│   ├── oauth-ui.test.ts
 │   └── youtube.test.ts
 ├── .env.example                                         # Mẫu biến môi trường (BACKEND_INTERNAL_URL)
 ├── .gitignore                                           # Chặn .env*, .next/, test-results/, playwright-report/
