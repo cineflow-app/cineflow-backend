@@ -18,7 +18,7 @@
 | Thành phần | URL / Vị trí | Hạ tầng | Ghi chú |
 | :--- | :--- | :--- | :--- |
 | **Frontend (Live)** | `https://cineflow-frontend.vercel.app` | Vercel | Proxy `/api/*` → `BACKEND_INTERNAL_URL` qua `next.config.ts` để giữ `HttpOnly` cookie same-origin |
-| **Backend API (Live)** | `https://cineflow-backend-h1io.onrender.com` | Render | `CORS_ORIGIN=https://cineflow-frontend.vercel.app`, health check tại `/api/health` |
+| **Backend API (Live)** | `https://cineflow-backend-smoky.vercel.app` | Vercel Serverless | `CORS_ORIGIN=https://cineflow-frontend.vercel.app`, health check tại `/api/health` (fallback Render: `cineflow-backend-h1io.onrender.com`) |
 | **Database (Live)** | Neon PostgreSQL 16 (`us-east-2`) | Neon Cloud | Connection string lưu trong `backend/.env` (gitignored); dùng **Direct URL** khi chạy `prisma db push` / `migrate` |
 | **GitHub Org** | `https://github.com/cineflow-app` | GitHub | Tổ chức chứa 2 repo độc lập |
 | **Repo Frontend** | `https://github.com/cineflow-app/cineflow-frontend` | `D:\Projects\cineflow-app\frontend` | Next.js 15 App Router + Playwright E2E |
@@ -178,6 +178,7 @@
 - **[2026-12-21] — Phát hành `v2.6.0` (Đăng ký & Đăng nhập Mạng xã hội: Google, Facebook, Discord, GitHub):**
   - Thêm model `OAuthAccount` (`oauth_accounts`) trên Neon DB, tách dịch vụ `backend/src/modules/auth/oauth.service.ts` hỗ trợ chuẩn OAuth 2.0 cho **Google, Facebook (v21.0 + `appsecret_proof`), Discord, GitHub**, thêm `GET /api/auth/oauth/accounts`.
   - Tạo component dùng chung `SocialAuthButtons.tsx` hiển thị cả 4 nhà cung cấp trên `/register`, `/login` và hiển thị trạng thái liên kết trên `/account`.
+  - **GitHub OAuth Live:** Đã tạo GitHub OAuth App (`CineFlow`), gắn `GITHUB_CLIENT_ID` & `GITHUB_CLIENT_SECRET` (Secret) trên `trong-hoas-projects/cineflow-backend` và xác minh live `GET /api/auth/providers` (`github: true`) + `302` redirect kèm `cf_oauth_state` HttpOnly/Secure/SameSite=Lax.
   - Thêm `backend/tests/oauth.test.ts` (6 tests), `frontend/tests/oauth-ui.test.ts` (2 tests) và mở rộng Playwright E2E — tổng kiểm thử đạt **97/97 PASS** (63 Backend + 19 Frontend + 15 Live E2E).
 
 - **[2026-12-21] — Tổng rà soát & Dọn dẹp Code rác (`ponytail` + `vercel/react-best-practices` + `verification-before-completion`):**
