@@ -5,8 +5,8 @@
 > Mỗi khi có **quyết định mới, tính năng mới, lỗi quan trọng đã sửa, thay đổi hạ tầng hoặc lưu ý cần ghi nhớ**, AI và lập trình viên phải **cập nhật / ghi bổ sung vào cuối mục 9 (Nhật ký Cập nhật)** và đồng bộ bản sao tại `backend/docs/project-memory.md`.
 > **TUYỆT ĐỐI KHÔNG** ghi mật khẩu Database thật (`DATABASE_URL`), `JWT_SECRET`, API keys hay token bí mật vào file này.
 
-- **Phiên bản hiện tại:** `v2.6.0` (Production Live & Verified)
-- **Cập nhật lần cuối:** `2026-12-21`
+- **Phiên bản hiện tại:** `v2.7.0` (Production Live & Verified)
+- **Cập nhật lần cuối:** `2026-12-27`
 - **Thư mục gốc trên máy:** `D:\Projects\cineflow-app\`
 
 ---
@@ -85,12 +85,12 @@
 
 ---
 
-## 4. Trạng thái Kiểm thử Đã Nghiệm thu (97/97 PASS)
+## 4. Trạng thái Kiểm thử Đã Nghiệm thu (103/103 PASS)
 
 | Bộ kiểm thử | Lệnh chạy | Kết quả gần nhất |
 | :--- | :--- | :--- |
-| **Backend Unit & API Security** | `cd backend && npm run typecheck && npx vitest run` | **63/63 PASS** (13 files: thêm `oauth.test.ts`) |
-| **Frontend Unit & Build** | `cd frontend && npm run typecheck && npx vitest run && npm run build` | **19/19 PASS** (5 files: thêm `oauth-ui.test.ts`) + **17/17 routes** build sạch |
+| **Backend Unit & API Security** | `cd backend && npm run typecheck && npx vitest run` | **68/68 PASS** (14 files: thêm `observability-recommendations.test.ts`) |
+| **Frontend Unit & Build** | `cd frontend && npm run typecheck && npx vitest run && npm run build` | **20/20 PASS** (5 files) + **17/17 routes** build sạch |
 | **Playwright E2E (Live Prod)** | `cd frontend && npm run test:e2e` | **15/15 PASS** trên `https://cineflow-frontend.vercel.app` |
 
 ---
@@ -166,14 +166,20 @@
 ### Đợt 3 (Scale & Trải nghiệm Nâng cao)
 - [x] **Watch Party (Xem chung Realtime):** Phòng xem chung đồng bộ play/pause/seek/đổi tập + chat & biểu cảm realtime (`/party`, `/party/[code]`, kiến trúc DB-backed tương thích Vercel Serverless, `v2.4.0`).
 - [x] **Stream Health Checker (Admin):** Kiểm tra link `.m3u8`/MP4/YouTube sống/chết có chống SSRF ngay trong `/admin` (`v2.3.0`).
-- [ ] **Observability (Sentry) & Cron tự động:** Tích hợp Sentry theo dõi lỗi production; cron quét stream định kỳ.
-- [ ] **Loại bỏ Cold-Start Backend:** Cân nhắc chuyển Backend sang Vercel Functions / Fly.io / Render Paid hoặc keep-alive hợp lệ để không bị trễ ~50s khi Free tier Render ngủ đông.
+- [x] **Observability (Sentry) & Cron tự động:** Đã hoàn thiện bảng `system_logs`, Sentry Envelope HTTP forwarder (khi có `SENTRY_DSN`), Vercel Cron `0 3 * * *` tại `GET /api/cron/stream-health` (`Bearer CRON_SECRET` hoặc Admin), và tab **Giám sát & Cron** trong `/admin` (`v2.7.0`).
+- [x] **Loại bỏ Cold-Start Backend:** Đã chuyển Backend chính thức sang **Vercel Serverless** (`https://cineflow-backend-smoky.vercel.app`), không còn trễ 50s như Render Free tier.
 
 ---
 
 ## 9. Nhật ký Cập nhật Ngữ cảnh (Living Context Log)
 
 > **Hướng dẫn:** Mỗi khi có cột mốc, thay đổi cấu hình, quyết định thiết kế hoặc bài học mới, thêm 1 mục mới nhất lên đầu danh sách bên dưới theo mẫu `[YYYY-MM-DD] — Tiêu đề`.
+
+- **[2026-12-27] — Phát hành `v2.7.0` (Giám sát Hệ thống & Sentry, Cron Quét Stream Tự động, Gợi ý "Dành riêng cho bạn" & Thống kê Điện ảnh):**
+  - **Observability & Cron:** Thêm bảng `system_logs` lên Neon DB, viết `backend/src/utils/observability.ts` (hỗ trợ đẩy lỗi 5xx sang Sentry Envelope khi có `SENTRY_DSN`, xác thực `CRON_SECRET` bằng `timingSafeEqual`), cấu hình Vercel Cron hàng ngày (`0 3 * * *`) cho `GET /api/cron/stream-health`, thêm `GET /api/observability/summary` & `DELETE /api/observability/logs` và tab **Giám sát & Cron** trong `/admin`.
+  - **Cá nhân hóa & Thống kê:** Thêm thuật toán gợi ý phim theo gu xem (`backend/src/modules/movies/recommendations.ts`, `GET /api/movies/recommendations`) hiển thị hàng **"Dành riêng cho bạn"** trên Trang chủ, và `GET /api/auth/stats` hiển thị 4 thẻ **Thống kê Điện ảnh Cá nhân** trên `/account`.
+  - **UI OAuth sạch cho người dùng cuối (`a23eb55`):** Tự động ẩn các nút mạng xã hội chưa gắn key trên `/register`, `/login`, `/account` (chỉ hiện các phương thức hoạt động thật).
+  - Thêm `backend/tests/observability-recommendations.test.ts` (5 tests) — tổng kiểm thử đạt **103/103 PASS** (68 Backend + 20 Frontend + 15 Live E2E).
 
 - **[2026-12-21] — Phát hành `v2.6.0` (Đăng ký & Đăng nhập Mạng xã hội: Google, Facebook, Discord, GitHub):**
   - Thêm model `OAuthAccount` (`oauth_accounts`) trên Neon DB, tách dịch vụ `backend/src/modules/auth/oauth.service.ts` hỗ trợ chuẩn OAuth 2.0 cho **Google, Facebook (v21.0 + `appsecret_proof`), Discord, GitHub**, thêm `GET /api/auth/oauth/accounts`.

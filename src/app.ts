@@ -15,6 +15,8 @@ import { reviewsRoutes } from './modules/reviews/reviews.routes.js';
 import { playlistsRoutes } from './modules/playlists/playlists.routes.js';
 import { aiRoutes } from './modules/ai/ai.routes.js';
 import { watchPartyRoutes } from './modules/watch-party/watch-party.routes.js';
+import { observabilityRoutes } from './modules/observability/observability.routes.js';
+import { captureSystemEvent, parseSentryDsn } from './utils/observability.js';
 
 export async function buildApp() {
   const app = Fastify({
@@ -53,12 +55,22 @@ export async function buildApp() {
   });
 
   // Centralized error handler (không lộ stack trace ra ngoài ở production)
-  app.setErrorHandler((error: unknown, _request, reply) => {
+  app.setErrorHandler((error: unknown, request, reply) => {
     const errObj = error as { statusCode?: number; name?: string; message?: string };
     const statusCode = typeof errObj?.statusCode === 'number' ? errObj.statusCode : 500;
 
     if (statusCode >= 500) {
       app.log.error(error);
+      void captureSystemEvent({
+        level: 'ERROR',
+        source: 'api',
+        message: `${request.method} ${request.url} -> ${errObj?.message || 'InternalServerError'}`,
+        meta: {
+          statusCode,
+          method: request.method,
+          url: request.url,
+        },
+      });
     }
 
     return reply.code(statusCode).send({
@@ -76,9 +88,10 @@ export async function buildApp() {
       await prisma.$queryRaw`SELECT 1`;
       return reply.send({
         status: 'ok',
-        version: '2.6.0',
+        version: '2.7.0',
         runtime: process.env.VERCEL ? 'vercel-serverless' : 'node',
         cacheBackend: apiCache.backendName,
+        sentryEnabled: Boolean(parseSentryDsn(env.SENTRY_DSN)),
         database: 'connected',
         timestamp: new Date().toISOString(),
       });
@@ -97,6 +110,7 @@ export async function buildApp() {
   await app.register(playlistsRoutes, { prefix: '/api/playlists' });
   await app.register(aiRoutes, { prefix: '/api/ai' });
   await app.register(watchPartyRoutes, { prefix: '/api/watch-party' });
+  await app.register(observabilityRoutes, { prefix: '/api' });
 
   return app;
 }

@@ -250,6 +250,57 @@ export async function authRoutes(app: FastifyInstance) {
     return reply.send({ user });
   });
 
+  // GET /api/auth/stats — Thống kê điện ảnh cá nhân (phim đã xem, tổng phút xem, thể loại yêu thích)
+  app.get('/stats', { preHandler: [requireAuth] }, async (request, reply) => {
+    const userId = request.authUser!.sub;
+    const [history, watchlistCount, reviewsCount, playlistsCount] = await Promise.all([
+      prisma.watchHistory.findMany({
+        where: { userId },
+        select: {
+          progressSeconds: true,
+          completed: true,
+          movie: {
+            select: {
+              genres: { select: { genre: { select: { name: true } } } },
+            },
+          },
+        },
+      }),
+      prisma.watchlist.count({ where: { userId } }),
+      prisma.review.count({ where: { userId } }),
+      prisma.playlist.count({ where: { userId } }),
+    ]);
+
+    let completedCount = 0;
+    let totalWatchSeconds = 0;
+    const genreCounts = new Map<string, number>();
+
+    for (const item of history) {
+      if (item.completed) completedCount += 1;
+      totalWatchSeconds += Math.max(0, item.progressSeconds);
+      for (const g of item.movie.genres) {
+        genreCounts.set(g.genre.name, (genreCounts.get(g.genre.name) ?? 0) + 1);
+      }
+    }
+
+    const favoriteGenres = Array.from(genreCounts.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 4);
+
+    return reply.send({
+      stats: {
+        watchedCount: history.length,
+        completedCount,
+        totalWatchMinutes: Math.round(totalWatchSeconds / 60),
+        watchlistCount,
+        reviewsCount,
+        playlistsCount,
+        favoriteGenres,
+      },
+    });
+  });
+
   // PATCH /api/auth/profile — Cập nhật tên hiển thị
   app.patch('/profile', { preHandler: [requireAuth] }, async (request, reply) => {
     const parsed = updateProfileSchema.safeParse(request.body);

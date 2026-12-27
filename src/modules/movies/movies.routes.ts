@@ -2,10 +2,11 @@ import type { FastifyInstance } from 'fastify';
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../../config/prisma.js';
-import { optionalAuth, requireAdmin } from '../../middlewares/auth.js';
+import { optionalAuth, requireAdmin, requireAuth } from '../../middlewares/auth.js';
 import { apiCache } from '../../utils/cache.js';
 import { checkStreamHealth } from '../../utils/stream-health.js';
 import { buildMovieSearchText, normalizeVietnamese } from '../../utils/text.js';
+import { buildTasteSignals, scorePersonalizedMovies } from './recommendations.js';
 import {
   createEpisodeSchema,
   createMovieSchema,
@@ -83,6 +84,75 @@ export async function moviesRoutes(app: FastifyInstance) {
     reply.header('Cache-Control', 'public, max-age=60, s-maxage=120, stale-while-revalidate=300');
     return reply.send(payload);
   });
+
+  // GET /api/movies/recommendations — Gợi ý "Dành riêng cho bạn" dựa trên lịch sử xem, yêu thích & đánh giá
+  app.get<{ Querystring: { limit?: string } }>(
+    '/recommendations',
+    { preHandler: [requireAuth] },
+    async (request, reply) => {
+      const userId = request.authUser!.sub;
+      const rawLimit = Number(request.query.limit ?? 10);
+      const limit = Number.isFinite(rawLimit) ? Math.min(20, Math.max(1, Math.floor(rawLimit))) : 10;
+
+      const [history, watchlist, reviews, candidates] = await Promise.all([
+        prisma.watchHistory.findMany({
+          where: { userId },
+          select: {
+            movieId: true,
+            completed: true,
+            movie: { select: { genres: { select: { genre: { select: { slug: true, name: true } } } } } },
+          },
+          orderBy: { lastWatchedAt: 'desc' },
+          take: 40,
+        }),
+        prisma.watchlist.findMany({
+          where: { userId },
+          select: {
+            movieId: true,
+            movie: { select: { genres: { select: { genre: { select: { slug: true, name: true } } } } } },
+          },
+          take: 40,
+        }),
+        prisma.review.findMany({
+          where: { userId, rating: { gte: 4 } },
+          select: {
+            movieId: true,
+            rating: true,
+            movie: { select: { genres: { select: { genre: { select: { slug: true, name: true } } } } } },
+          },
+          take: 30,
+        }),
+        prisma.movie.findMany({
+          where: { isPublished: true },
+          include: { genres: { include: { genre: true } } },
+          orderBy: [{ rating: 'desc' }, { viewCount: 'desc' }],
+          take: 80,
+        }),
+      ]);
+
+      const signals = buildTasteSignals({
+        history: history.map((h) => ({
+          movieId: h.movieId,
+          completed: h.completed,
+          genres: h.movie.genres.map((g) => g.genre),
+        })),
+        watchlist: watchlist.map((w) => ({
+          movieId: w.movieId,
+          genres: w.movie.genres.map((g) => g.genre),
+        })),
+        reviews: reviews.map((r) => ({
+          movieId: r.movieId,
+          rating: r.rating,
+          genres: r.movie.genres.map((g) => g.genre),
+        })),
+      });
+
+      const serialized = candidates.map((m) => serializeMovie(m));
+      const result = scorePersonalizedMovies(serialized, signals, limit);
+
+      return reply.send(result);
+    },
+  );
 
   // POST /api/movies/:id/view — Ghi nhận lượt xem thật (rate-limited)
   app.post<{ Params: { id: string } }>(

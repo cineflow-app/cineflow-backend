@@ -1,4 +1,4 @@
-# CineFlow v2.6 — Cấu trúc Thư mục & Cây File Hoàn chỉnh
+# CineFlow v2.7 — Cấu trúc Thư mục & Cây File Hoàn chỉnh
 
 Dự án được tổ chức tại `D:\Projects\cineflow-app\` gồm **2 Git Repository độc lập** trong GitHub Organization `cineflow-app`:
 - `backend/` → https://github.com/cineflow-app/cineflow-backend
@@ -13,7 +13,7 @@ Dự án được tổ chức tại `D:\Projects\cineflow-app\` gồm **2 Git Re
 D:\Projects\cineflow-app\backend\
 ├── .github/
 │   └── workflows/
-│       └── ci.yml                                       # CI tự động: prisma generate, tsc (strict + noUnused), build, vitest (63 tests)
+│       └── ci.yml                                       # CI tự động: prisma generate, tsc (strict + noUnused), build, vitest (68 tests)
 ├── api/
 │   └── index.ts                                         # Entry point Vercel Serverless (Fastify adapter)
 ├── docker/
@@ -35,7 +35,7 @@ D:\Projects\cineflow-app\backend\
 │   │   └── migration_lock.toml                          # Khóa provider postgresql cho Prisma
 │   ├── backfill-search.ts                               # Script backfill cột searchText không dấu cho toàn bộ phim
 │   ├── cleanup-modern-only.ts                           # Script dọn phim cũ, giữ kho phim hiện đại 100% xem được
-│   ├── schema.prisma                                    # Schema 15 bảng PostgreSQL (thêm oauth_accounts, binaryTargets rhel-openssl-3.0.x)
+│   ├── schema.prisma                                    # Schema 16 bảng PostgreSQL (thêm system_logs, binaryTargets rhel-openssl-3.0.x)
 │   ├── seed-full-movies.ts                              # Seed bộ sưu tập phim lẻ/phim bộ Full HD
 │   ├── seed.ts                                          # Seed danh mục thể loại, phim mẫu & tài khoản demo/admin
 │   ├── sync-anime.ts                                    # Đồng bộ kho Anime Vietsub vào Neon PostgreSQL
@@ -61,8 +61,11 @@ D:\Projects\cineflow-app\backend\
 │   │   ├── history/
 │   │   │   └── history.routes.ts                        # GET/PUT/DELETE /api/history & PUT /api/history/episodes/:id
 │   │   ├── movies/
-│   │   │   ├── movies.routes.ts                         # CRUD phim/tập, Top 10 Trending, POST /:id/view, tìm không dấu, Admin Stream Health Checker
-│   │   │   └── movies.schema.ts                         # Zod schema phim/tập, chặn URL XSS javascript:/data:
+│   │   │   ├── movies.routes.ts                         # CRUD phim/tập, Top 10 Trending, Gợi ý cá nhân hóa (/recommendations), tìm không dấu, Admin Stream Health Checker
+│   │   │   ├── movies.schema.ts                         # Zod schema phim/tập, chặn URL XSS javascript:/data:
+│   │   │   └── recommendations.ts                       # Thuật toán chấm điểm gợi ý "Dành riêng cho bạn" theo gu thể loại
+│   │   ├── observability/
+│   │   │   └── observability.routes.ts                  # Vercel Cron /api/cron/stream-health & bảng giám sát /api/observability/summary
 │   │   ├── playlists/
 │   │   │   ├── playlists.routes.ts                      # CRUD Bộ sưu tập phim cá nhân/công khai + chống IDOR
 │   │   │   └── playlists.schema.ts                      # Zod schema bộ sưu tập phim
@@ -76,17 +79,19 @@ D:\Projects\cineflow-app\backend\
 │   ├── utils/
 │   │   ├── cache.ts                                     # Hybrid Cache L1 SWR/Singleflight + L2 Upstash Redis REST
 │   │   ├── email.ts                                     # Resend REST API email sender + template HTML Obsidian Aurora chống XSS
+│   │   ├── observability.ts                             # Ghi system_logs, Sentry Envelope HTTP forwarder & xác thực CRON_SECRET timingSafeEqual
 │   │   ├── security.ts                                  # Argon2id hash/verify, JWT HS256, SHA-256 token hash, cookies
 │   │   ├── stream-health.ts                             # Kiểm tra sức khỏe luồng phát (HTTP/HLS/YouTube oEmbed) có chống OWASP SSRF
 │   │   └── text.ts                                      # normalizeVietnamese (bỏ dấu, đ->d) & buildMovieSearchText
-│   ├── app.ts                                           # Khởi tạo Fastify, Helmet, CORS, Cookie, RateLimit, /api/health (v2.6.0)
+│   ├── app.ts                                           # Khởi tạo Fastify, Helmet, CORS, Cookie, RateLimit, /api/health (v2.7.0)
 │   └── server.ts                                        # Node HTTP entry point + graceful shutdown SIGINT/SIGTERM
-├── tests/                                               # 13 test suites — 63/63 Vitest PASS
+├── tests/                                               # 14 test suites — 68/68 Vitest PASS
 │   ├── ai.test.ts                                       # Test API AI Chat & grounded recommendation
 │   ├── auth-recovery.test.ts                            # Test Forgot/Reset password, Resend email XSS & OAuth CSRF state
 │   ├── cache.test.ts                                    # Test SWR, TTL hết hạn, singleflight & prefix invalidation
 │   ├── catalog.test.ts                                  # Test curated YouTube & Archive catalog helpers
 │   ├── oauth.test.ts                                    # Test OAuth 2.0 Google/Facebook/Discord/GitHub, appsecret_proof & chống open-redirect
+│   ├── observability-recommendations.test.ts            # Test Sentry DSN, Cron timingSafeEqual, thuật toán gợi ý & bảo vệ RBAC
 │   ├── playlists.test.ts                                # Test Zod schema & bảo vệ 401/400 cho Playlists
 │   ├── reviews-moderation.test.ts                       # Test phân trang đánh giá, RBAC Admin kiểm duyệt & Stream Checker
 │   ├── routes.test.ts                                   # Integration test HTTP (Helmet, CORS, 401, RBAC 403, 400)
@@ -111,7 +116,7 @@ D:\Projects\cineflow-app\backend\
 D:\Projects\cineflow-app\frontend\
 ├── .github/
 │   └── workflows/
-│       └── ci.yml                                       # CI tự động: tsc --noEmit (strict + noUnused), vitest (19 tests), next build
+│       └── ci.yml                                       # CI tự động: tsc --noEmit (strict + noUnused), vitest (20 tests), next build
 ├── .impeccable/
 │   └── design.json                                      # Token thiết kế Obsidian Aurora Cinema
 ├── e2e/
@@ -156,6 +161,7 @@ D:\Projects\cineflow-app\frontend\
 │   ├── components/
 │   │   ├── admin/
 │   │   │   ├── AdminAnalyticsDashboard.tsx              # Biểu đồ SVG phân bố thể loại, năm phát hành & tổng quan kho phim
+│   │   │   ├── AdminObservability.tsx                   # Giám sát hệ thống, độ trễ DB, Sentry, chạy Cron quét stream & nhật ký hệ thống
 │   │   │   ├── AdminReviewsModeration.tsx               # Kiểm duyệt bình luận (lọc trạng thái, tìm kiếm, ẩn/hiện, xóa có xác nhận)
 │   │   │   └── AdminStreamHealth.tsx                    # Quét hàng loạt & quét lẻ sức khỏe luồng phát (HTTP/latency/SSRF badge)
 │   │   ├── ai/
@@ -204,7 +210,7 @@ D:\Projects\cineflow-app\frontend\
 │   │   └── youtube.ts                                   # Phân tích YouTube ID, embed URL & thumbnails
 │   └── types/
 │       └── index.ts                                     # Toàn bộ TypeScript interfaces dùng chung
-├── tests/                                               # 5 test suites — 19/19 Vitest PASS
+├── tests/                                               # 5 test suites — 20/20 Vitest PASS
 │   ├── admin-analytics.test.ts
 │   ├── api.test.ts
 │   ├── cache.test.ts

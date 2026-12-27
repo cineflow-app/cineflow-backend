@@ -7,6 +7,12 @@
       "includeFiles": "prisma/schema.prisma"
     }
   },
+  "crons": [
+    {
+      "path": "/api/cron/stream-health",
+      "schedule": "0 3 * * *"
+    }
+  ],
   "rewrites": [
     {
       "source": "/(.*)",

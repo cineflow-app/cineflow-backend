@@ -298,3 +298,16 @@ model WatchPartyMessage {
   @@index([roomId, createdAt])
   @@map("watch_party_messages")
 }
+
+model SystemLog {
+  id        String   @id @default(cuid())
+  level     String
+  source    String
+  message   String
+  metaJson  String?
+  createdAt DateTime @default(now())
+
+  @@index([level, createdAt(sort: Desc)])
+  @@index([source, createdAt(sort: Desc)])
+  @@map("system_logs")
+}
