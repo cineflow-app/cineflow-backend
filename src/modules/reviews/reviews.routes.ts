@@ -17,7 +17,15 @@ const upsertReviewSchema = z.object({
 const listReviewsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(10),
-  sort: z.enum(['newest', 'highest', 'lowest']).default('newest'),
+  sort: z.enum(['newest', 'helpful', 'highest', 'lowest']).default('newest'),
+});
+
+const createReplySchema = z.object({
+  content: z
+    .string()
+    .trim()
+    .min(2, 'Phản hồi cần ít nhất 2 ký tự')
+    .max(500, 'Phản hồi tối đa 500 ký tự'),
 });
 
 const adminListReviewsQuerySchema = z.object({
@@ -157,6 +165,108 @@ export async function reviewsRoutes(app: FastifyInstance) {
     },
   );
 
+  // POST /api/reviews/:reviewId/like — Thích / Bỏ thích bình luận (toggle)
+  app.post<{ Params: { reviewId: string } }>(
+    '/:reviewId/like',
+    {
+      preHandler: [requireAuth],
+      config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
+    },
+    async (request, reply) => {
+      const { reviewId } = request.params;
+      const userId = request.authUser!.sub;
+
+      const review = await prisma.review.findFirst({
+        where: { id: reviewId, isHidden: false },
+        select: { id: true },
+      });
+      if (!review) {
+        return reply.code(404).send({ error: 'NotFound', message: 'Không tìm thấy bình luận.' });
+      }
+
+      const existing = await prisma.reviewLike.findUnique({
+        where: { reviewId_userId: { reviewId, userId } },
+      });
+
+      let liked: boolean;
+      if (existing) {
+        await prisma.reviewLike.delete({ where: { id: existing.id } });
+        liked = false;
+      } else {
+        await prisma.reviewLike.create({ data: { reviewId, userId } });
+        liked = true;
+      }
+
+      const likesCount = await prisma.reviewLike.count({ where: { reviewId } });
+      return reply.send({ liked, likesCount });
+    },
+  );
+
+  // POST /api/reviews/:reviewId/replies — Trả lời bình luận (Threaded Reply)
+  app.post<{ Params: { reviewId: string } }>(
+    '/:reviewId/replies',
+    {
+      preHandler: [requireAuth],
+      config: { rateLimit: { max: 15, timeWindow: '1 minute' } },
+    },
+    async (request, reply) => {
+      const parsed = createReplySchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({
+          error: 'ValidationError',
+          message: 'Nội dung phản hồi không hợp lệ (2–500 ký tự).',
+          details: parsed.error.flatten().fieldErrors,
+        });
+      }
+
+      const { reviewId } = request.params;
+      const review = await prisma.review.findFirst({
+        where: { id: reviewId, isHidden: false },
+        select: { id: true },
+      });
+      if (!review) {
+        return reply.code(404).send({ error: 'NotFound', message: 'Không tìm thấy bình luận.' });
+      }
+
+      const created = await prisma.reviewReply.create({
+        data: {
+          reviewId,
+          userId: request.authUser!.sub,
+          content: parsed.data.content,
+        },
+        include: {
+          user: { select: { id: true, name: true, role: true } },
+        },
+      });
+
+      return reply.code(201).send({ reply: created });
+    },
+  );
+
+  // DELETE /api/reviews/replies/:replyId — Xóa phản hồi (chỉ chủ sở hữu hoặc ADMIN — chống IDOR)
+  app.delete<{ Params: { replyId: string } }>(
+    '/replies/:replyId',
+    { preHandler: [requireAuth] },
+    async (request, reply) => {
+      const existing = await prisma.reviewReply.findUnique({
+        where: { id: request.params.replyId },
+      });
+      if (!existing) {
+        return reply.code(404).send({ error: 'NotFound', message: 'Không tìm thấy phản hồi.' });
+      }
+
+      if (existing.userId !== request.authUser!.sub && request.authUser!.role !== 'ADMIN') {
+        return reply.code(403).send({
+          error: 'Forbidden',
+          message: 'Bạn không có quyền xóa phản hồi của người khác.',
+        });
+      }
+
+      await prisma.reviewReply.delete({ where: { id: existing.id } });
+      return reply.send({ ok: true });
+    },
+  );
+
   // GET /api/reviews/:movieId — Danh sách đánh giá & bình luận của phim (phân trang + sắp xếp)
   app.get<{ Params: { movieId: string } }>(
     '/:movieId',
@@ -174,19 +284,33 @@ export async function reviewsRoutes(app: FastifyInstance) {
       const { page, limit, sort } = parsed.data;
 
       const orderBy: Prisma.ReviewOrderByWithRelationInput[] =
-        sort === 'highest'
-          ? [{ rating: 'desc' }, { createdAt: 'desc' }]
-          : sort === 'lowest'
-            ? [{ rating: 'asc' }, { createdAt: 'desc' }]
-            : [{ createdAt: 'desc' }];
+        sort === 'helpful'
+          ? [{ likes: { _count: 'desc' } }, { createdAt: 'desc' }]
+          : sort === 'highest'
+            ? [{ rating: 'desc' }, { createdAt: 'desc' }]
+            : sort === 'lowest'
+              ? [{ rating: 'asc' }, { createdAt: 'desc' }]
+              : [{ createdAt: 'desc' }];
 
       const where: Prisma.ReviewWhereInput = { movieId, isHidden: false };
+      const viewerId = request.authUser?.sub;
 
-      const [reviews, agg, myReview] = await Promise.all([
+      const [rawReviews, agg, myReview] = await Promise.all([
         prisma.review.findMany({
           where,
           include: {
             user: { select: { id: true, name: true, role: true } },
+            _count: { select: { likes: true, replies: true } },
+            ...(viewerId
+              ? { likes: { where: { userId: viewerId }, select: { id: true } } }
+              : {}),
+            replies: {
+              orderBy: { createdAt: 'asc' },
+              take: 50,
+              include: {
+                user: { select: { id: true, name: true, role: true } },
+              },
+            },
           },
           orderBy,
           skip: (page - 1) * limit,
@@ -197,10 +321,10 @@ export async function reviewsRoutes(app: FastifyInstance) {
           _avg: { rating: true },
           _count: { id: true },
         }),
-        request.authUser
+        viewerId
           ? prisma.review.findUnique({
               where: {
-                userId_movieId: { userId: request.authUser.sub, movieId },
+                userId_movieId: { userId: viewerId, movieId },
               },
               include: {
                 user: { select: { id: true, name: true, role: true } },
@@ -208,6 +332,24 @@ export async function reviewsRoutes(app: FastifyInstance) {
             })
           : Promise.resolve(null),
       ]);
+
+      const reviews = rawReviews.map((r) => ({
+        id: r.id,
+        userId: r.userId,
+        movieId: r.movieId,
+        rating: r.rating,
+        comment: r.comment,
+        isHidden: r.isHidden,
+        createdAt: r.createdAt,
+        updatedAt: r.updatedAt,
+        user: r.user,
+        likesCount: r._count.likes,
+        likedByMe: Array.isArray((r as { likes?: unknown[] }).likes)
+          ? ((r as { likes?: unknown[] }).likes?.length ?? 0) > 0
+          : false,
+        repliesCount: r._count.replies,
+        replies: r.replies,
+      }));
 
       const total = agg._count.id;
       const totalPages = Math.max(1, Math.ceil(total / limit));

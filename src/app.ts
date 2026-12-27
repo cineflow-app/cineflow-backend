@@ -88,7 +88,7 @@ export async function buildApp() {
       await prisma.$queryRaw`SELECT 1`;
       return reply.send({
         status: 'ok',
-        version: '2.7.0',
+        version: '3.0.0',
         runtime: process.env.VERCEL ? 'vercel-serverless' : 'node',
         cacheBackend: apiCache.backendName,
         sentryEnabled: Boolean(parseSentryDsn(env.SENTRY_DSN)),

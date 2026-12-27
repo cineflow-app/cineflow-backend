@@ -1,4 +1,4 @@
-# CineFlow v2.7 — Cấu trúc Thư mục & Cây File Hoàn chỉnh
+# CineFlow v3.0 — Cấu trúc Thư mục & Cây File Hoàn chỉnh
 
 Dự án được tổ chức tại `D:\Projects\cineflow-app\` gồm **2 Git Repository độc lập** trong GitHub Organization `cineflow-app`:
 - `backend/` → https://github.com/cineflow-app/cineflow-backend
@@ -13,7 +13,7 @@ Dự án được tổ chức tại `D:\Projects\cineflow-app\` gồm **2 Git Re
 D:\Projects\cineflow-app\backend\
 ├── .github/
 │   └── workflows/
-│       └── ci.yml                                       # CI tự động: prisma generate, tsc (strict + noUnused), build, vitest (68 tests)
+│       └── ci.yml                                       # CI tự động: prisma generate, tsc (strict + noUnused), build, vitest (70 tests)
 ├── api/
 │   └── index.ts                                         # Entry point Vercel Serverless (Fastify adapter)
 ├── docker/
@@ -35,7 +35,7 @@ D:\Projects\cineflow-app\backend\
 │   │   └── migration_lock.toml                          # Khóa provider postgresql cho Prisma
 │   ├── backfill-search.ts                               # Script backfill cột searchText không dấu cho toàn bộ phim
 │   ├── cleanup-modern-only.ts                           # Script dọn phim cũ, giữ kho phim hiện đại 100% xem được
-│   ├── schema.prisma                                    # Schema 16 bảng PostgreSQL (thêm system_logs, binaryTargets rhel-openssl-3.0.x)
+│   ├── schema.prisma                                    # Schema 18 bảng PostgreSQL (thêm review_likes, review_replies, binaryTargets rhel-openssl-3.0.x)
 │   ├── seed-full-movies.ts                              # Seed bộ sưu tập phim lẻ/phim bộ Full HD
 │   ├── seed.ts                                          # Seed danh mục thể loại, phim mẫu & tài khoản demo/admin
 │   ├── sync-anime.ts                                    # Đồng bộ kho Anime Vietsub vào Neon PostgreSQL
@@ -70,7 +70,7 @@ D:\Projects\cineflow-app\backend\
 │   │   │   ├── playlists.routes.ts                      # CRUD Bộ sưu tập phim cá nhân/công khai + chống IDOR
 │   │   │   └── playlists.schema.ts                      # Zod schema bộ sưu tập phim
 │   │   ├── reviews/
-│   │   │   └── reviews.routes.ts                        # Phân trang/sắp xếp đánh giá + Admin kiểm duyệt ẩn/hiện/xóa
+│   │   │   └── reviews.routes.ts                        # Phân trang/sắp xếp (gồm helpful), Like bình luận, Trả lời lồng nhau & Admin kiểm duyệt
 │   │   ├── watch-party/
 │   │   │   ├── watch-party.routes.ts                    # Watch Party Serverless-Safe (tạo phòng CF-XXXX, đồng bộ Host-only, chat & biểu cảm)
 │   │   │   └── watch-party.schema.ts                    # Zod schema + công thức bù trễ thời gian phát
@@ -83,9 +83,9 @@ D:\Projects\cineflow-app\backend\
 │   │   ├── security.ts                                  # Argon2id hash/verify, JWT HS256, SHA-256 token hash, cookies
 │   │   ├── stream-health.ts                             # Kiểm tra sức khỏe luồng phát (HTTP/HLS/YouTube oEmbed) có chống OWASP SSRF
 │   │   └── text.ts                                      # normalizeVietnamese (bỏ dấu, đ->d) & buildMovieSearchText
-│   ├── app.ts                                           # Khởi tạo Fastify, Helmet, CORS, Cookie, RateLimit, /api/health (v2.7.0)
+│   ├── app.ts                                           # Khởi tạo Fastify, Helmet, CORS, Cookie, RateLimit, /api/health (v3.0.0)
 │   └── server.ts                                        # Node HTTP entry point + graceful shutdown SIGINT/SIGTERM
-├── tests/                                               # 14 test suites — 68/68 Vitest PASS
+├── tests/                                               # 15 test suites — 70/70 Vitest PASS
 │   ├── ai.test.ts                                       # Test API AI Chat & grounded recommendation
 │   ├── auth-recovery.test.ts                            # Test Forgot/Reset password, Resend email XSS & OAuth CSRF state
 │   ├── cache.test.ts                                    # Test SWR, TTL hết hạn, singleflight & prefix invalidation
@@ -94,6 +94,7 @@ D:\Projects\cineflow-app\backend\
 │   ├── observability-recommendations.test.ts            # Test Sentry DSN, Cron timingSafeEqual, thuật toán gợi ý & bảo vệ RBAC
 │   ├── playlists.test.ts                                # Test Zod schema & bảo vệ 401/400 cho Playlists
 │   ├── reviews-moderation.test.ts                       # Test phân trang đánh giá, RBAC Admin kiểm duyệt & Stream Checker
+│   ├── reviews-social.test.ts                           # Test bảo vệ 401 & Zod validation cho Like bình luận và Trả lời lồng nhau
 │   ├── routes.test.ts                                   # Integration test HTTP (Helmet, CORS, 401, RBAC 403, 400)
 │   ├── security.test.ts                                 # Test Argon2id, Access/Refresh JWT & token hashing
 │   ├── stream-health.test.ts                            # Test chặn OWASP SSRF, fallback Range GET & bắt lỗi 404/network
@@ -120,7 +121,7 @@ D:\Projects\cineflow-app\frontend\
 ├── .impeccable/
 │   └── design.json                                      # Token thiết kế Obsidian Aurora Cinema
 ├── e2e/
-│   └── cineflow.spec.ts                                 # 15 kịch bản Playwright E2E thật trên Chromium (Desktop & Mobile)
+│   └── cineflow.spec.ts                                 # 16 kịch bản Playwright E2E thật trên Chromium (Desktop & Mobile)
 ├── public/
 │   ├── images/
 │   │   ├── backdrops/sintel.svg                         # Ảnh nền SVG mẫu cục bộ

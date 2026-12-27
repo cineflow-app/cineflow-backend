@@ -5,7 +5,7 @@
 > Mỗi khi có **quyết định mới, tính năng mới, lỗi quan trọng đã sửa, thay đổi hạ tầng hoặc lưu ý cần ghi nhớ**, AI và lập trình viên phải **cập nhật / ghi bổ sung vào cuối mục 9 (Nhật ký Cập nhật)** và đồng bộ bản sao tại `backend/docs/project-memory.md`.
 > **TUYỆT ĐỐI KHÔNG** ghi mật khẩu Database thật (`DATABASE_URL`), `JWT_SECRET`, API keys hay token bí mật vào file này.
 
-- **Phiên bản hiện tại:** `v2.7.0` (Production Live & Verified)
+- **Phiên bản hiện tại:** `v3.0.0` (Production Live & Verified)
 - **Cập nhật lần cuối:** `2026-12-27`
 - **Thư mục gốc trên máy:** `D:\Projects\cineflow-app\`
 
@@ -85,13 +85,13 @@
 
 ---
 
-## 4. Trạng thái Kiểm thử Đã Nghiệm thu (103/103 PASS)
+## 4. Trạng thái Kiểm thử Đã Nghiệm thu (106/106 PASS)
 
 | Bộ kiểm thử | Lệnh chạy | Kết quả gần nhất |
 | :--- | :--- | :--- |
-| **Backend Unit & API Security** | `cd backend && npm run typecheck && npx vitest run` | **68/68 PASS** (14 files: thêm `observability-recommendations.test.ts`) |
+| **Backend Unit & API Security** | `cd backend && npm run typecheck && npx vitest run` | **70/70 PASS** (15 files: thêm `reviews-social.test.ts`) |
 | **Frontend Unit & Build** | `cd frontend && npm run typecheck && npx vitest run && npm run build` | **20/20 PASS** (5 files) + **17/17 routes** build sạch |
-| **Playwright E2E (Live Prod)** | `cd frontend && npm run test:e2e` | **15/15 PASS** trên `https://cineflow-frontend.vercel.app` |
+| **Playwright E2E (Live Prod)** | `cd frontend && npm run test:e2e` | **16/16 PASS** trên `https://cineflow-frontend.vercel.app` |
 
 ---
 
@@ -174,6 +174,12 @@
 ## 9. Nhật ký Cập nhật Ngữ cảnh (Living Context Log)
 
 > **Hướng dẫn:** Mỗi khi có cột mốc, thay đổi cấu hình, quyết định thiết kế hoặc bài học mới, thêm 1 mục mới nhất lên đầu danh sách bên dưới theo mẫu `[YYYY-MM-DD] — Tiêu đề`.
+
+- **[2026-12-27] — Phát hành `v3.0.0` (Tính năng v3 #1: Bình luận Tương tác — Thích Hữu ích & Trả lời Lồng nhau):**
+  - **Database:** Thêm 2 bảng `review_likes` (`ReviewLike`, unique `(reviewId, userId)`) và `review_replies` (`ReviewReply`) lên Neon PostgreSQL.
+  - **Backend API (`reviews.routes.ts`):** Thêm sắp xếp `sort=helpful` (theo lượt thích nhiều nhất), `POST /api/reviews/:reviewId/like` (toggle + rate-limit), `POST /api/reviews/:reviewId/replies` (2–500 ký tự + rate-limit), `DELETE /api/reviews/replies/:replyId` (chống IDOR: chỉ chủ phản hồi hoặc ADMIN).
+  - **Frontend UI (`MovieReviews.tsx`):** Thêm tab lọc **Hữu ích nhất**, nút **Hữu ích (N)** có hiệu ứng sáng khi đã thích, luồng **Trả lời lồng nhau** có thanh nhập inline và nút xóa cho chủ sở hữu/ADMIN.
+  - Thêm `backend/tests/reviews-social.test.ts` (2 tests) & kịch bản E2E thứ 16 (Like + Reply + Cleanup thật trên Production) — tổng **106/106 PASS**.
 
 - **[2026-12-27] — Phát hành `v2.7.0` (Giám sát Hệ thống & Sentry, Cron Quét Stream Tự động, Gợi ý "Dành riêng cho bạn" & Thống kê Điện ảnh):**
   - **Observability & Cron:** Thêm bảng `system_logs` lên Neon DB, viết `backend/src/utils/observability.ts` (hỗ trợ đẩy lỗi 5xx sang Sentry Envelope khi có `SENTRY_DSN`, xác thực `CRON_SECRET` bằng `timingSafeEqual`), cấu hình Vercel Cron hàng ngày (`0 3 * * *`) cho `GET /api/cron/stream-health`, thêm `GET /api/observability/summary` & `DELETE /api/observability/logs` và tab **Giám sát & Cron** trong `/admin`.
