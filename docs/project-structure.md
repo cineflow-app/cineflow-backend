@@ -120,8 +120,20 @@ D:\Projects\cineflow-app\frontend\
 │       └── ci.yml                                       # CI tự động: tsc --noEmit (strict + noUnused), vitest (20 tests), next build
 ├── .impeccable/
 │   └── design.json                                      # Token thiết kế Obsidian Aurora Cinema
-├── e2e/
-│   └── cineflow.spec.ts                                 # 16 kịch bản Playwright E2E thật trên Chromium (Desktop & Mobile)
+├── e2e/                                                 # 12 bộ Playwright E2E tách riêng theo từng tính năng & nút bấm
+│   ├── helpers.ts                                       # Tiện ích đăng nhập Demo/Admin & gom lỗi JS/5xx
+│   ├── 01-navigation-and-layout.spec.ts                 # Navbar, Mobile Drawer, BackToTop, OWASP headers & PWA
+│   ├── 02-home-and-filters.spec.ts                      # Hero Carousel, MovieRow arrows, bộ lọc, Đặt lại & QuickPreviewModal
+│   ├── 03-command-search.spec.ts                        # Hộp tìm kiếm nhanh Ctrl+K & tìm kiếm tiếng Việt không dấu
+│   ├── 04-explore-and-external-watch.spec.ts            # Khám phá 3 tab, sắp xếp, xem YouTube HD & Internet Archive
+│   ├── 05-movie-detail-and-watch-player.spec.ts         # Chi tiết phim, ScrollToTop, Yêu thích, Bộ sưu tập, Chia sẻ & Player
+│   ├── 06-social-reviews.spec.ts                        # Đánh giá 4 bộ lọc, chấm sao, nút Hữu ích (Like) & Trả lời lồng nhau
+│   ├── 07-auth-and-oauth.spec.ts                        # Login, Register (4 nấc mật khẩu), OAuth ẩn tự động & Quên/Đặt lại mật khẩu
+│   ├── 08-account-watchlist-history.spec.ts             # Tài khoản, Thống kê Điện ảnh, Yêu thích, Lịch sử xem & Đăng xuất
+│   ├── 09-playlists.spec.ts                             # Top 10 Trending, tạo/xem/chia sẻ/xác nhận xóa Bộ sưu tập
+│   ├── 10-watch-party.spec.ts                           # Xem chung: mã phòng, tạo phòng, mời bạn, chat, biểu cảm & đóng phòng
+│   ├── 11-ai-chat-widget.spec.ts                        # Trợ lý CineFlow AI: mở/đóng, gợi ý nhanh, chat tự do & link xem phim
+│   └── 12-admin-dashboard.spec.ts                       # RBAC 401/403 & cả 4 tab Admin (Kho phim, Kiểm duyệt, Stream, Giám sát/Cron)
 ├── public/
 │   ├── images/
 │   │   ├── backdrops/sintel.svg                         # Ảnh nền SVG mẫu cục bộ

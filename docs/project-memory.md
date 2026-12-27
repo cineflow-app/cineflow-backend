@@ -85,13 +85,13 @@
 
 ---
 
-## 4. Trạng thái Kiểm thử Đã Nghiệm thu (106/106 PASS)
+## 4. Trạng thái Kiểm thử Đã Nghiệm thu (112/112 PASS)
 
 | Bộ kiểm thử | Lệnh chạy | Kết quả gần nhất |
 | :--- | :--- | :--- |
-| **Backend Unit & API Security** | `cd backend && npm run typecheck && npx vitest run` | **70/70 PASS** (15 files: thêm `reviews-social.test.ts`) |
+| **Backend Unit & API Security** | `cd backend && npm run typecheck && npx vitest run` | **70/70 PASS** (15 files) |
 | **Frontend Unit & Build** | `cd frontend && npm run typecheck && npx vitest run && npm run build` | **20/20 PASS** (5 files) + **17/17 routes** build sạch |
-| **Playwright E2E (Live Prod)** | `cd frontend && npm run test:e2e` | **16/16 PASS** trên `https://cineflow-frontend.vercel.app` |
+| **Playwright E2E (Live Prod — 12 bộ theo từng tính năng & nút bấm)** | `cd frontend && npm run test:e2e` | **22/22 PASS** (12 files `01`..`12`) trên `https://cineflow-frontend.vercel.app` |
 
 ---
 
@@ -174,6 +174,10 @@
 ## 9. Nhật ký Cập nhật Ngữ cảnh (Living Context Log)
 
 > **Hướng dẫn:** Mỗi khi có cột mốc, thay đổi cấu hình, quyết định thiết kế hoặc bài học mới, thêm 1 mục mới nhất lên đầu danh sách bên dưới theo mẫu `[YYYY-MM-DD] — Tiêu đề`.
+
+- **[2026-12-27] — Kiểm thử Toàn diện theo từng Tính năng & Nút bấm (`/goal` — 12 bộ E2E độc lập, 112/112 PASS):**
+  - Rà soát & sửa 5 lỗi thực tế ở Frontend: sửa vòng lặp teardown `setInterval` polling trên Watch Party (`party/[code]`), bổ sung `try/catch` + toast báo lỗi cho thao tác xóa ở Watchlist/History/Playlists/Account/Reviews, bổ sung hộp thoại xác nhận `ConfirmDialog` trước khi xóa Bộ sưu tập, thêm `aria-label` + `type="button"` cho nút icon và hỗ trợ focus bàn phím (`group-focus-within`) trên `MovieCard`.
+  - Tách thay thế file E2E đơn lẻ thành **12 bộ kiểm thử Playwright E2E độc lập (`01` → `12`, 22 kịch bản)** bao phủ 100% trang, nút bấm, modal, bộ lọc, AI Chat, Social Reviews, Watch Party, OAuth ẩn tự động và cả 4 tab Quản trị (gồm bấm thật nút **Chạy Cron Quét Ngay**).
 
 - **[2026-12-27] — Phát hành `v3.0.0` (Tính năng v3 #1: Bình luận Tương tác — Thích Hữu ích & Trả lời Lồng nhau):**
   - **Database:** Thêm 2 bảng `review_likes` (`ReviewLike`, unique `(reviewId, userId)`) và `review_replies` (`ReviewReply`) lên Neon PostgreSQL.
